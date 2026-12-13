@@ -6,7 +6,9 @@
 //
 
 import CompoundFileReader
+#if canImport(CryptoKit)
 import CryptoKit
+#endif
 import Foundation
 import XCTest
 
