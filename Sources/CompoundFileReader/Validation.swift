@@ -28,6 +28,50 @@ extension CompoundFile {
                                                    actual: UInt32(directorySectorLocations.count)))
             }
 
+            // The header's other counts, against the structures followed to their ends. Opening only follows
+            // the DIFAT and the Mini FAT as far as the file and the mini stream need.
+            var ignored = [CompoundFileWarning]()
+            let file = chains.file
+            let allDIFATSectors = CompoundFile.followStructureChain(
+                start: header.firstDIFATSectorLocation, chain: .difat, sectorCount: sectorCount, warnings: &ignored,
+                next: { file.uint32(at: file.sectorOffset($0) + self.sectorSize - 4) })
+            var fatSectorsListed = header.DIFAT.lazy.filter { $0 != CompoundFileSector.FREESECT }.count
+            for sector in allDIFATSectors {
+                let base = file.sectorOffset(sector)
+                for i in 0..<(sectorSize / 4 - 1) where file.uint32(at: base + i * 4) != CompoundFileSector.FREESECT {
+                    fatSectorsListed += 1
+                }
+            }
+            let allMiniFATSectors = CompoundFile.followStructureChain(
+                start: header.firstMiniFATSectorLocation, chain: .miniFAT, sectorCount: sectorCount, warnings: &ignored,
+                next: fat.entry)
+            for (field, value, actual) in [("number of FAT sectors", header.numberOfFATSectors, fatSectorsListed),
+                                           ("number of DIFAT sectors", header.numberOfDIFATSectors, allDIFATSectors.count),
+                                           ("number of mini FAT sectors", header.numberOfMiniFATSectors, allMiniFATSectors.count)]
+                where clampedInt(value) != actual {
+                result.append(.headerCountMismatch(field: field, value: value, actual: UInt32(actual)))
+            }
+
+            // Unallocated entries should be empty: anything else is left over from a deleted entry.
+            for id in 0..<UInt32(directory.count) where directory.objectType(id) == CompoundFileObjectType.unknownOrUnallocated.rawValue {
+                if !directory.isEmptyUnallocated(id) {
+                    result.append(.unallocatedEntryNotEmpty(entryID: id, name: directory.name(id)))
+                }
+            }
+
+            // The mini stream's chain should end after the mini stream.
+            let miniStreamSize = directory.streamSize(0)
+            let neededMiniStreamSectors = Int((miniStreamSize + UInt64(sectorSize) - 1) / UInt64(sectorSize))
+            if neededMiniStreamSectors > 0 && miniStreamSectorLocations.count >= neededMiniStreamSectors {
+                let last = miniStreamSectorLocations[neededMiniStreamSectors - 1]
+                let next = fat.entry(last)
+                if next != CompoundFileSector.ENDOFCHAIN {
+                    result.append(.chainLongerThanStream(entryID: 0, next: next,
+                                                         extraSectors: miniStreamSectorLocations.count - neededMiniStreamSectors,
+                                                         mini: false))
+                }
+            }
+
             // Every sector should be in at most one chain, and the FAT should mark the FAT and DIFAT sectors.
             var usedSectors = BitSet(count: sectorCount)
             var usedMiniSectors = BitSet(count: miniSectorCapacity)
@@ -67,9 +111,24 @@ extension CompoundFile {
                 do {
                     try checkRead(entryID: id, offset: 0, count: 0)
                     let unit = UInt64(mini ? miniSectorSize : sectorSize)
+                    var last = CompoundFileSector.ENDOFCHAIN
                     try chains.walk(start: directory.startSector(id), mini: mini, units: Int((size + unit - 1) / unit),
                                     streamSize: size) { _, sector in
                         claim(sector, mini: mini)
+                        last = sector
+                    }
+
+                    // The chain should end here. Count any slack after it, stopping at the end of the table.
+                    let next = mini ? chains.miniFAT.entry(last) : fat.entry(last)
+                    if next != CompoundFileSector.ENDOFCHAIN {
+                        let limit = mini ? chains.miniFAT.limit : fat.limit
+                        var extra = 0
+                        var sector = next
+                        while extra < limit && sector <= CompoundFileSector.MAXREGSECT && clampedInt(sector) < limit {
+                            extra += 1
+                            sector = mini ? chains.miniFAT.entry(sector) : fat.entry(sector)
+                        }
+                        result.append(.chainLongerThanStream(entryID: id, next: next, extraSectors: extra, mini: mini))
                     }
                 } catch {
                     result.append(.streamUnreadable(entryID: id, error: error as! CompoundFileError))

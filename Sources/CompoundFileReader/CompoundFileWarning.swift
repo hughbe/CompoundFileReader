@@ -81,6 +81,17 @@ public enum CompoundFileWarning: Equatable, CustomStringConvertible {
     /// The header's `field` is `value`, but the file has `actual`.
     case headerCountMismatch(field: String, value: UInt32, actual: UInt32)
 
+    /// The sector chain of entry `entryID` doesn't end after the stream's last sector: it continues with
+    /// `next` instead of ENDOFCHAIN. `extraSectors` is the number of further sectors (or, if `mini`, mini
+    /// sectors) in the chain, which may hold data left over from an earlier, larger version of the stream.
+    /// For the root entry, this is the mini stream's chain.
+    case chainLongerThanStream(entryID: UInt32, next: UInt32, extraSectors: Int, mini: Bool)
+
+    /// Entry `entryID` is unallocated but not empty: it may be left over from a deleted storage or stream.
+    /// `name` is the name it still holds, if any. Its other fields can be read with
+    /// `CompoundFile.directoryEntry(_:)`.
+    case unallocatedEntryNotEmpty(entryID: UInt32, name: String)
+
     public var description: String {
         func hex(_ value: UInt32) -> String { "0x" + String(value, radix: 16, uppercase: true) }
         switch self {
@@ -118,6 +129,13 @@ public enum CompoundFileWarning: Equatable, CustomStringConvertible {
             return "DIFAT sector \(hex(sector)) is marked \(hex(value)) in the FAT, not DIFSECT."
         case let .headerCountMismatch(field, value, actual):
             return "The header's \(field) is \(value), but the file has \(actual)."
+        case let .chainLongerThanStream(entryID, next, extraSectors, mini):
+            if extraSectors > 0 {
+                return "The chain of entry \(entryID) continues for \(extraSectors) \(mini ? "mini sector" : "sector")\(extraSectors == 1 ? "" : "s") after the stream ends."
+            }
+            return "The chain of entry \(entryID) ends with \(hex(next)) after the stream's last sector instead of ENDOFCHAIN."
+        case let .unallocatedEntryNotEmpty(entryID, name):
+            return name.isEmpty ? "Unallocated entry \(entryID) is not empty." : "Unallocated entry \(entryID) still holds the name \"\(name)\"."
         }
     }
 }
