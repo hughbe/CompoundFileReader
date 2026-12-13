@@ -10,7 +10,7 @@ import WindowsDataTypes
 
 /// [MS-CFB] 2.2 Compound File Header
 /// The Compound File Header structure MUST be at the beginning of the file (offset 0).
-internal struct CompoundFileHeader: CustomDebugStringConvertible {
+public struct CompoundFileHeader: CustomDebugStringConvertible {
     public let signature: UInt64
     public let clsid: GUID
     public let minorVersion: UInt16
@@ -137,7 +137,7 @@ internal struct CompoundFileHeader: CustomDebugStringConvertible {
         }
     }
 
-    var debugDescription: String {
+    public var debugDescription: String {
         var s = ""
         s += "- Header\n"
         s += "- Signature: \(signature.hexString)\n"
