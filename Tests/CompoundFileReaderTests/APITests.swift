@@ -199,15 +199,4 @@ final class APITests: XCTestCase {
         let file = try CompoundFile(contentsOf: url)
         XCTAssertEqual(74, file.rootStorage.orderedChildren.count)
     }
-
-    static var allTests = [
-        ("testLookup", testLookup),
-        ("testPartialReads", testPartialReads),
-        ("testOpenStream", testOpenStream),
-        ("testTestSHA256", testTestSHA256),
-        ("testLowLevelAccess", testLowLevelAccess),
-        ("testConcurrentReads", testConcurrentReads),
-        ("testOpenFromURL", testOpenFromURL),
-        ("testOpenFromURLWithoutMapping", testOpenFromURLWithoutMapping),
-    ]
 }
