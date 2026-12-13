@@ -50,7 +50,7 @@ final class DumpFileTests: XCTestCase {
             ("2custom", "doc"),
             ("BUG_16_", "xls"),
             ("CorruptedDoc_bug3547815", "doc"),
-            //("CorruptedDoc_bug3547815_B", "doc"),
+            ("CorruptedDoc_bug3547815_B", "doc"),
             ("english.presets", "doc"),
             ("mediationform", "doc"),
             ("mime001", "doc"),
