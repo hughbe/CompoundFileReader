@@ -195,10 +195,14 @@ public final class CompoundFile: CustomStringConvertible {
         self.warnings = warnings
     }
 
-    /// Opens the compound file at `url`, memory-mapping it when possible so that large files are not read
-    /// into memory up front.
-    public convenience init(contentsOf url: URL) throws {
-        try self.init(data: Data(contentsOf: url, options: .mappedIfSafe))
+    /// Opens the compound file at `url`.
+    ///
+    /// If `memoryMapped` (the default), the file is memory-mapped where the system considers that safe, so
+    /// that only the parts that are read are loaded, which makes opening a large file fast. The file must
+    /// then not be changed while it is open: if another process truncates it, reading the missing part
+    /// crashes the process. Pass `false` to read the whole file into memory up front instead.
+    public convenience init(contentsOf url: URL, memoryMapped: Bool = true) throws {
+        try self.init(data: Data(contentsOf: url, options: memoryMapped ? .mappedIfSafe : []))
     }
 
     /// Opens the compound file that starts at `dataStream`'s current position and runs to its end.

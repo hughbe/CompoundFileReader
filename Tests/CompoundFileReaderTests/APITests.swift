@@ -185,6 +185,15 @@ final class APITests: XCTestCase {
         XCTAssertEqual(0, mismatches)
     }
 
+    func testOpenFromURLWithoutMapping() throws {
+        let url = Bundle.module.url(forResource: "custom", withExtension: "msg")!
+        let mapped = try CompoundFile(contentsOf: url)
+        let read = try CompoundFile(contentsOf: url, memoryMapped: false)
+        for (a, b) in zip(mapped.rootStorage.orderedChildren, read.rootStorage.orderedChildren) where a.isStream {
+            XCTAssertEqual(try a.readData(), try b.readData())
+        }
+    }
+
     func testOpenFromURL() throws {
         let url = Bundle.module.url(forResource: "custom", withExtension: "msg")!
         let file = try CompoundFile(contentsOf: url)
@@ -199,5 +208,6 @@ final class APITests: XCTestCase {
         ("testLowLevelAccess", testLowLevelAccess),
         ("testConcurrentReads", testConcurrentReads),
         ("testOpenFromURL", testOpenFromURL),
+        ("testOpenFromURLWithoutMapping", testOpenFromURLWithoutMapping),
     ]
 }
