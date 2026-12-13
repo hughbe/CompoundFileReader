@@ -118,7 +118,7 @@ public final class CompoundFile: CustomStringConvertible {
         self.sectorSize = sectorSize
         self.miniSectorSize = 64
         let sectorCount = min(data.count > sectorSize ? (data.count - 1) / sectorSize : 0,
-                              Int(CompoundFileSector.MAXREGSECT) + 1)
+                              Int(exactly: UInt64(CompoundFileSector.MAXREGSECT) + 1) ?? Int.max)
         self.sectorCount = sectorCount
         let entriesPerSector = sectorSize / 4
         var fatLocations = [UInt32]()
@@ -154,7 +154,7 @@ public final class CompoundFile: CustomStringConvertible {
                     warnings.append(.fatSectorMissing(index: index, location: location))
                 }
             }
-            for index in fatLocations.count..<max(fatLocations.count, min(neededFATSectors, Int(header.numberOfFATSectors))) {
+            for index in fatLocations.count..<max(fatLocations.count, min(neededFATSectors, clampedInt(header.numberOfFATSectors))) {
                 warnings.append(.fatSectorMissing(index: index, location: CompoundFileSector.FREESECT))
             }
             let fat = FATView(file: file, locations: fatLocations)
@@ -218,7 +218,7 @@ public final class CompoundFile: CustomStringConvertible {
     /// directory tree (for example, an orphaned entry in a damaged file), as long as it is valid.
     public func getStorage(entryID: UInt32) throws -> CompoundFileStorage {
         let error: CompoundFileError? = withDirectory { directory in
-            guard Int(entryID) < directory.count else {
+            guard clampedInt(entryID) < directory.count else {
                 return .invalidEntryID(entryID: entryID)
             }
             return entryID == 0 ? nil : directory.validationError(entryID)
@@ -316,7 +316,7 @@ public final class CompoundFile: CustomStringConvertible {
 
     /// The bytes of sector `sector`. If the file ends part way through it, the missing bytes are zeroes.
     public func readSector(_ sector: UInt32) throws -> Data {
-        guard Int(sector) < sectorCount else {
+        guard clampedInt(sector) < sectorCount else {
             throw CompoundFileError.sectorOutOfRange(sector: sector)
         }
         return copy(fileOffset: (Int(sector) + 1) * sectorSize, count: sectorSize)
@@ -324,7 +324,7 @@ public final class CompoundFile: CustomStringConvertible {
 
     /// The bytes of mini sector `miniSector`.
     public func readMiniSector(_ miniSector: UInt32) throws -> Data {
-        guard Int(miniSector) < miniSectorCapacity else {
+        guard clampedInt(miniSector) < miniSectorCapacity else {
             throw CompoundFileError.sectorOutOfRange(sector: miniSector)
         }
         return copy(fileOffset: miniSectorOffset(miniSector), count: miniSectorSize)
@@ -612,7 +612,7 @@ public final class CompoundFile: CustomStringConvertible {
     private static func followStructureChain(start: UInt32, chain: CompoundFileWarning.Chain, sectorCount: Int,
                                              stopAfter: Int = .max, warnings: inout [CompoundFileWarning],
                                              next: (UInt32) -> UInt32) -> [UInt32] {
-        let isSector = { (sector: UInt32) in sector <= CompoundFileSector.MAXREGSECT && Int(sector) < sectorCount }
+        let isSector = { (sector: UInt32) in sector <= CompoundFileSector.MAXREGSECT && clampedInt(sector) < sectorCount }
         // A chain of distinct sectors can't be longer than the file, so any longer chain repeats.
         let limit = min(stopAfter, sectorCount + 1)
         let repeatAt = firstRepeat(start: start, limit: limit, isNode: isSector, next: next)

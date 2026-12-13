@@ -23,7 +23,7 @@ extension CompoundFile {
             if majorVersion == 3 && header.numberOfDirectorySectors != 0 {
                 result.append(.headerCountMismatch(field: "number of directory sectors", value: header.numberOfDirectorySectors, actual: 0))
             }
-            if majorVersion == 4 && Int(header.numberOfDirectorySectors) != directorySectorLocations.count {
+            if majorVersion == 4 && clampedInt(header.numberOfDirectorySectors) != directorySectorLocations.count {
                 result.append(.headerCountMismatch(field: "number of directory sectors", value: header.numberOfDirectorySectors,
                                                    actual: UInt32(directorySectorLocations.count)))
             }
