@@ -291,21 +291,6 @@ final class RobustnessTests: XCTestCase {
         }
     }
 
-    static var allTests = [
-        ("testEdgeFiles", testEdgeFiles),
-        ("testRootSmallerThanCutoff", testRootSmallerThanCutoff),
-        ("testRootStorageData", testRootStorageData),
-        ("testDamagedCraftedFiles", testDamagedCraftedFiles),
-        ("testDamagedDirectoryChain", testDamagedDirectoryChain),
-        ("testUnreadableFiles", testUnreadableFiles),
-        ("testDamagedHeaders", testDamagedHeaders),
-        ("testForensicChecks", testForensicChecks),
-        ("testCyclicFAT", testCyclicFAT),
-        ("testThumbsDB", testThumbsDB),
-        ("testDamagedDirectoryEntries", testDamagedDirectoryEntries),
-        ("testDIFAT", testDIFAT),
-    ]
-
     // MARK: - Helpers
 
     private func crafted(_ name: String) throws -> CompoundFile {

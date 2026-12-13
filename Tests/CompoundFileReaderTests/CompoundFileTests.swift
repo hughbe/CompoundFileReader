@@ -4449,11 +4449,4 @@ final class CompoundFileReaderTests: XCTestCase {
             }
         }
     }
-
-    static var allTests = [
-        ("testConstructor", testConstructor),
-        ("testConstructorInvalid", testConstructorInvalid),
-        ("testPerformance1", testPerformance1),
-        ("testPerformance2", testPerformance2),
-    ]
 }
