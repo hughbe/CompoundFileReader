@@ -247,6 +247,9 @@ final class RobustnessTests: XCTestCase {
                 XCTAssertEqual(UInt8(truncatingIfNeeded: sector), contents[index * 512 + 511])
             }
             XCTAssertEqual(contents[123_456..<133_456], try stream.readData(offset: 123_456, count: 10_000))
+            let opened = try stream.openStream()
+            XCTAssertEqual(1, opened.fragmentCount)
+            XCTAssertEqual(contents[15_000_000..<15_100_000], try opened.readData(offset: 15_000_000, count: 100_000))
         }
         do {
             // The first DIFAT sector refers to itself, so the last 4 FAT sectors can't be found.

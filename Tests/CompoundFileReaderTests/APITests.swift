@@ -58,6 +58,34 @@ final class APITests: XCTestCase {
         }
     }
 
+    func testOpenStream() throws {
+        let file = try customMsg()
+        for name in ["__substg1.0_10090102", "__properties_version1.0", "__substg1.0_0037001F"] {
+            let storage = file.rootStorage[name]!
+            let stream = try storage.openStream()
+            let all = try storage.readData()
+            XCTAssertEqual(all.count, stream.count)
+            XCTAssertEqual(all, stream.readData())
+            var rng = SystemRandomNumberGenerator()
+            for _ in 0..<500 {
+                let offset = Int.random(in: 0...all.count, using: &rng)
+                let count = Int.random(in: 0...(all.count - offset), using: &rng)
+                XCTAssertEqual(all[offset..<(offset + count)], try stream.readData(offset: offset, count: count), "\(name) \(offset) \(count)")
+            }
+            XCTAssertThrowsError(try stream.readData(offset: all.count, count: 1))
+            XCTAssertThrowsError(try stream.readData(offset: -1, count: 1))
+            XCTAssertThrowsError(try stream.readData(offset: 0, count: -1))
+        }
+        // The root storage's stream is the mini stream.
+        XCTAssertEqual(try file.rootStorage.readData(), try file.rootStorage.openStream().readData())
+        XCTAssertThrowsError(try file.rootStorage["__recip_version1.0_#00000000"]!.openStream())
+
+        // A broken chain is found when the stream is opened.
+        let damaged = try CompoundFile(data: try getData(name: "fat_cycle", fileExtension: "cfb"))
+        XCTAssertThrowsError(try damaged.rootStorage["C"]!.openStream()) { XCTAssertEqual(.cycleInChain(sector: 0), $0 as? CompoundFileError) }
+        XCTAssertEqual(0, try damaged.rootStorage["D"]!.openStream().count)
+    }
+
     func testLowLevelAccess() throws {
         let data = try getData(name: "custom", fileExtension: "msg")
         let file = try CompoundFile(data: data)
@@ -152,6 +180,7 @@ final class APITests: XCTestCase {
     static var allTests = [
         ("testLookup", testLookup),
         ("testPartialReads", testPartialReads),
+        ("testOpenStream", testOpenStream),
         ("testLowLevelAccess", testLowLevelAccess),
         ("testConcurrentReads", testConcurrentReads),
         ("testOpenFromURL", testOpenFromURL),
