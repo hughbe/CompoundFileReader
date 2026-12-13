@@ -5,6 +5,14 @@
 //  Created by Hugh Bellamy on 13/12/2026.
 //
 
+/// `value` as an `Int`, or `Int.max` if it doesn't fit (only possible where `Int` is 32 bits). Sector numbers
+/// and entry IDs read from a file are converted with this before they are range-checked, so that a huge value
+/// fails the check instead of trapping.
+@inline(__always)
+internal func clampedInt(_ value: UInt32) -> Int {
+    return Int(exactly: value) ?? Int.max
+}
+
 // Read-only views of a compound file's structures, straight over the file's bytes. None of them copies
 // or allocates: they are created for the length of one operation inside `Data.withUnsafeBytes`.
 
@@ -28,7 +36,7 @@ internal struct FileBytes {
     /// Whether `sector` is a regular sector number that is in the file.
     @inline(__always)
     func isSector(_ sector: UInt32) -> Bool {
-        return sector <= CompoundFileSector.MAXREGSECT && Int(sector) < sectorCount
+        return sector <= CompoundFileSector.MAXREGSECT && clampedInt(sector) < sectorCount
     }
 
     @inline(__always)
@@ -87,7 +95,7 @@ internal struct FATView: SectorTable {
     @inline(__always)
     func entry(_ sector: UInt32) -> UInt32 {
         let entriesShift = file.sectorShift - 2
-        let index = Int(sector) >> entriesShift
+        let index = clampedInt(sector) >> entriesShift
         guard index < locations.count else {
             return CompoundFileSector.FREESECT
         }
@@ -113,7 +121,7 @@ internal struct MiniFATView: SectorTable {
 
     @inline(__always)
     func entry(_ miniSector: UInt32) -> UInt32 {
-        guard Int(miniSector) < capacity else {
+        guard clampedInt(miniSector) < capacity else {
             return CompoundFileSector.FREESECT
         }
         let entriesShift = file.sectorShift - 2
@@ -137,7 +145,7 @@ internal struct DirectoryView {
 
     @inline(__always)
     func contains(_ id: UInt32) -> Bool {
-        return Int(id) < count
+        return clampedInt(id) < count
     }
 
     @inline(__always)
@@ -332,7 +340,7 @@ internal struct ChainView {
             guard sector <= CompoundFileSector.MAXREGSECT else {
                 throw CompoundFileError.unexpectedSectorValue(sector: previous, value: sector)
             }
-            guard Int(sector) < limit else {
+            guard clampedInt(sector) < limit else {
                 throw CompoundFileError.sectorOutOfRange(sector: sector)
             }
             if Int(sector) > highest {
@@ -341,7 +349,7 @@ internal struct ChainView {
                 checkedForRepeats = true
                 // A chain of distinct sectors can't be longer than the table, so a longer one repeats.
                 if let repeated = CompoundFile.firstRepeat(start: start, limit: min(stop, limit + 1),
-                                                           isNode: { $0 <= CompoundFileSector.MAXREGSECT && Int($0) < limit },
+                                                           isNode: { $0 <= CompoundFileSector.MAXREGSECT && clampedInt($0) < limit },
                                                            next: table.entry) {
                     throw CompoundFileError.cycleInChain(sector: repeated.sector)
                 }
