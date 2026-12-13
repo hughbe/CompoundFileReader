@@ -75,8 +75,4 @@ final class DumpFileTests: XCTestCase {
             DumpFileTests.dump(file: file)
         }
     }
-
-    static var allTests = [
-        ("testDump", testDump)
-    ]
 }
