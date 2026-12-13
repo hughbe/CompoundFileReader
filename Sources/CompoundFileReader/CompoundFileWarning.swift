@@ -7,8 +7,8 @@
 
 /// A defect in a compound file.
 ///
-/// Opening a file is deliberately lenient about the chains that describe its structure (DIFAT, directory,
-/// Mini FAT and mini stream), because real-world files are often slightly broken in ways that don't affect
+/// Opening a file is deliberately lenient about its header and the chains that describe its structure
+/// (DIFAT, directory, Mini FAT and mini stream), because real-world files are often slightly broken in ways that don't affect
 /// their content. Opening records each such defect in `CompoundFile.warnings`. Stream contents are never
 /// repaired: reading a stream whose chain is broken throws instead of returning wrong data.
 ///
@@ -33,9 +33,10 @@ public enum CompoundFileWarning: Equatable, CustomStringConvertible {
     /// The chain visited `sector` a second time. The chain was read up to the sector before it.
     case chainCycle(chain: Chain, sector: UInt32)
 
-    /// The header's `field` is `value`, which [MS-CFB] doesn't allow; `assumed` was used instead.
-    /// The fields worked out this way are the major version (from the sector shift), the sector shift
-    /// (from the major version), the mini sector shift and the mini stream cutoff size.
+    /// The header's `field` is `value`, which [MS-CFB] doesn't allow; `assumed`, the value it requires, was
+    /// used instead. Opening reports the major version (worked out from the sector shift), the sector shift
+    /// (from the major version), the mini sector shift and the mini stream cutoff size. `validate()` also
+    /// reports a wrong byte order: the file is read as little-endian, as [MS-CFB] requires, whatever it says.
     case invalidHeaderField(field: String, value: UInt32, assumed: UInt32)
 
     /// FAT sector number `index` is at `location`, which is not in the file. Its FAT entries were treated as FREESECT.
@@ -78,7 +79,8 @@ public enum CompoundFileWarning: Equatable, CustomStringConvertible {
     /// DIFAT sector `sector` is marked `value` in the FAT instead of DIFSECT.
     case difatSectorNotMarked(sector: UInt32, value: UInt32)
 
-    /// The header's `field` is `value`, but the file has `actual`.
+    /// The header's `field` is `value`, but the file has `actual`. For the number of directory sectors in a
+    /// version 3 file, `actual` is 0, the value [MS-CFB] requires.
     case headerCountMismatch(field: String, value: UInt32, actual: UInt32)
 
     /// The sector chain of entry `entryID` doesn't end after the stream's last sector: it continues with

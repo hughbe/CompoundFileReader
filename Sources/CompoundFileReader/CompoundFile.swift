@@ -14,10 +14,10 @@ import Foundation
 /// Opening a file does only the work needed to read it safely: it checks the header and finds the sectors
 /// that hold the FAT, Mini FAT, directory and mini stream. Nothing is copied: the FAT and directory entries
 /// are read straight from the file's bytes when needed. A `CompoundFile` never changes after it is opened,
-/// so it and its storages can be used from several threads at once.
+/// so it and its storages and streams can be used from several threads at once.
 ///
-/// Opening is lenient about defects in the structures that describe the file and records each one in
-/// `warnings`. Reading a stream is strict: if its sector chain is broken, the read throws rather than
+/// Opening is lenient about defects in the header and the structures that describe the file, and records
+/// each one in `warnings`. Reading a stream is strict: if its sector chain is broken, the read throws rather than
 /// return wrong data. `validate()` checks everything else, for tools that need to know exactly what is wrong.
 public final class CompoundFile: CustomStringConvertible {
     /// The bytes of the compound file.
@@ -37,7 +37,7 @@ public final class CompoundFile: CustomStringConvertible {
     /// damaged, in which case it is worked out from the sector shift.
     public let majorVersion: UInt16
 
-    /// Streams smaller than this many bytes are in the mini stream (always 4096).
+    /// Streams smaller than this many bytes are in the mini stream: always 4096, whatever the header says.
     public let miniStreamCutoffSize: UInt32
 
     /// The number of sectors after the header that are at least partly in the file. If the file ends part
@@ -296,7 +296,8 @@ public final class CompoundFile: CustomStringConvertible {
         return withMiniFAT { $0.entry(miniSector) }
     }
 
-    /// [MS-CFB] 2.3 The whole FAT, covering at least `sectorCount` sectors.
+    /// [MS-CFB] 2.3 The FAT, from the sectors in `fatSectorLocations`: at least `sectorCount` entries, so
+    /// every sector in the file is covered. Entries in missing FAT sectors read as FREESECT.
     public var fat: [UInt32] {
         return withFAT { fat in
             (0..<(fatSectorLocations.count * sectorSize / 4)).map { fat.entry(UInt32($0)) }
@@ -319,6 +320,7 @@ public final class CompoundFile: CustomStringConvertible {
     }
 
     /// The bytes of sector `sector`. If the file ends part way through it, the missing bytes are zeroes.
+    /// Throws `sectorOutOfRange` if the sector is not in the file.
     public func readSector(_ sector: UInt32) throws -> Data {
         guard clampedInt(sector) < sectorCount else {
             throw CompoundFileError.sectorOutOfRange(sector: sector)
@@ -326,7 +328,7 @@ public final class CompoundFile: CustomStringConvertible {
         return copy(fileOffset: (Int(sector) + 1) * sectorSize, count: sectorSize)
     }
 
-    /// The bytes of mini sector `miniSector`.
+    /// The bytes of mini sector `miniSector`. Throws `sectorOutOfRange` if it is not in the mini stream.
     public func readMiniSector(_ miniSector: UInt32) throws -> Data {
         guard clampedInt(miniSector) < miniSectorCapacity else {
             throw CompoundFileError.sectorOutOfRange(sector: miniSector)
@@ -695,6 +697,7 @@ public final class CompoundFile: CustomStringConvertible {
         return index < limit ? (index, tortoise) : nil
     }
 
+    /// The directory tree, one entry per line, with each stream's size.
     public var description: String {
         return rootStorage.description
     }

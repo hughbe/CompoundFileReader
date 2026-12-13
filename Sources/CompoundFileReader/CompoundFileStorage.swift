@@ -30,27 +30,33 @@ public struct CompoundFileStorage: CustomStringConvertible {
         return file.withDirectory { $0.entry(entryID)! }
     }
 
+    /// The entry's name. "Root Entry" for the root storage of a file written to the specification.
     public var name: String {
         return file.withDirectory { $0.name(entryID) }
     }
 
-    /// The stream's size in bytes. For the root storage, the size of the mini stream.
+    /// The stream's size in bytes. For the root storage, the size of the mini stream. For other storages,
+    /// the size as stored, which is 0 unless the file is damaged.
     public var count: UInt64 {
         return file.withDirectory { $0.streamSize(entryID) }
     }
 
+    /// Whether this is a stream, a storage or the root storage. An entry whose stored type is not valid
+    /// reads as `unknownOrUnallocated`; `entry.rawObjectType` has the stored value.
     public var objectType: CompoundFileObjectType {
         return CompoundFileObjectType(rawValue: file.withDirectory { $0.objectType(entryID) }) ?? .unknownOrUnallocated
     }
 
+    /// Whether this is a stream.
     public var isStream: Bool { objectType == .streamObject }
 
     /// Whether this is a storage, including the root storage.
     public var isStorage: Bool { objectType == .storageObject || objectType == .rootStorageObject }
 
+    /// Whether this is the root storage.
     public var isRoot: Bool { objectType == .rootStorageObject }
 
-    /// The object class GUID of a storage. All zeroes if none is set, and for streams.
+    /// The object class GUID of a storage, as stored: all zeroes if none is set. Streams should have all zeroes.
     public var clsid: GUID { entry.clsid }
 
     /// User-defined flags of a storage.
@@ -88,14 +94,14 @@ public struct CompoundFileStorage: CustomStringConvertible {
         return current
     }
 
-    /// The storage's children, in directory order (by name length, then by uppercase name). Includes every
-    /// child, even if two have the same name.
+    /// The storage's children, in the order of the directory tree: in a valid file, by name length, then by
+    /// uppercase name. Includes every child, even if two have the same name.
     public var orderedChildren: [CompoundFileStorage] {
         return file.childIndex(of: entryID).ids.map { CompoundFileStorage(file: file, entryID: $0) }
     }
 
-    /// The storage's children, by name. If two children have the same name, this has the first. To find
-    /// one child, `subscript(_:)` is faster.
+    /// The storage's children, by name. If two children have the same name, this has the one that comes
+    /// first in `orderedChildren`. To find one child, `subscript(_:)` is faster.
     public var children: [String: CompoundFileStorage] {
         return file.childIndex(of: entryID).byName.mapValues { CompoundFileStorage(file: file, entryID: $0) }
     }
@@ -129,8 +135,8 @@ public struct CompoundFileStorage: CustomStringConvertible {
         return try readData(offset: 0, count: Int(count))
     }
 
-    /// `count` bytes of the stream, from `offset`. Throws if the range is not inside the stream, or if the
-    /// stream's sector chain is broken.
+    /// `count` bytes of the stream, from `offset`. For the root storage, from the mini stream. Throws if the
+    /// range is not inside the stream (always, for other storages), or if the stream's sector chain is broken.
     public func readData(offset: Int, count: Int) throws -> Data {
         guard objectType != .storageObject else {
             throw CompoundFileError.invalidRange(offset: offset, count: count, streamSize: 0)
@@ -146,7 +152,7 @@ public struct CompoundFileStorage: CustomStringConvertible {
     }
 
     /// Reads the stream from `offset` into `buffer`, filling it, without allocating. Throws if that is not
-    /// inside the stream, or if the stream's sector chain is broken.
+    /// inside the stream (always, for storages other than the root), or if the stream's sector chain is broken.
     public func read(into buffer: UnsafeMutableRawBufferPointer, offset: Int = 0) throws {
         guard objectType != .storageObject else {
             throw CompoundFileError.invalidRange(offset: offset, count: buffer.count, streamSize: 0)
@@ -165,6 +171,7 @@ public struct CompoundFileStorage: CustomStringConvertible {
     /// The whole stream as a `DataStream`, or an empty one if it can't be read. Prefer `readDataStream()`.
     public var dataStream: DataStream { DataStream(data) }
 
+    /// This storage and everything under it, one entry per line, with each stream's size.
     public var description: String {
         var visited = Set<UInt32>()
         return getDescription(level: 0, visited: &visited)
@@ -189,7 +196,8 @@ extension CompoundFileStorage: @unchecked Sendable {}
 #endif
 
 extension CompoundFile {
-    /// Reads `storage`'s stream into `buffer`, which must not be larger than the stream.
+    /// Reads the start of `storage`'s stream into `buffer`, filling it. Throws if `buffer` is larger than the
+    /// stream. Prefer `storage.read(into:offset:)`.
     public func readFile(storage: CompoundFileStorage, buffer: UnsafeMutableBufferPointer<UInt8>) throws {
         try storage.read(into: UnsafeMutableRawBufferPointer(buffer))
     }

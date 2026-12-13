@@ -6,8 +6,9 @@
 //
 
 extension CompoundFile {
-    /// Checks the whole file against [MS-CFB] and returns every defect found, starting with `warnings`.
-    /// Empty for a valid file.
+    /// Checks the whole file against [MS-CFB] and returns every defect found, starting with `warnings`,
+    /// including what an earlier version of the file may have left behind (unreachable and leftover
+    /// directory entries, and chains longer than their streams). Empty for a valid file.
     ///
     /// This reads every directory entry and follows every stream's sector chain, so it takes time in
     /// proportion to the file's size. Readers don't need to call it: reading a stream checks that stream.

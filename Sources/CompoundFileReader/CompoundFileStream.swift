@@ -102,7 +102,7 @@ public struct CompoundFileStream {
         return result
     }
 
-    /// The whole stream.
+    /// The whole stream. This can't fail: the chain was checked when the stream was opened.
     public func readData() -> Data {
         return try! readData(offset: 0, count: count)
     }
@@ -113,8 +113,9 @@ extension CompoundFileStream: @unchecked Sendable {}
 #endif
 
 extension CompoundFileStorage {
-    /// Opens the stream for reading at any offset, checking its sector chain once. Throws if the chain is
-    /// broken. See `CompoundFileStream`.
+    /// Opens the stream for reading at any offset, checking its sector chain once. For the root storage, opens
+    /// the mini stream. Throws if the chain is broken, and `invalidRange` for other storages. See
+    /// `CompoundFileStream`.
     public func openStream() throws -> CompoundFileStream {
         return try CompoundFileStream(storage: self)
     }
