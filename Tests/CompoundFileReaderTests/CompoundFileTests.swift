@@ -4396,16 +4396,6 @@ final class CompoundFileReaderTests: XCTestCase {
         XCTAssertThrowsError(try CompoundFile(data: Data([])))
         do {
             /* ironfede/openmcdf */
-            let data = try getData(name: "corrupted-sector-chain-2", fileExtension: "doc")
-            XCTAssertThrowsError(try CompoundFile(data: data))
-        }
-        do {
-            /* ironfede/openmcdf */
-            let data = try getData(name: "corrupted-sector-chain", fileExtension: "cfs")
-            XCTAssertThrowsError(try CompoundFile(data: data))
-        }
-        do {
-            /* ironfede/openmcdf */
             let data = try getData(name: "corrupted-sector-chain", fileExtension: "doc")
             XCTAssertThrowsError(try CompoundFile(data: data))
         }
@@ -4419,12 +4409,8 @@ final class CompoundFileReaderTests: XCTestCase {
             let data = try getData(name: "empty_directory_chain", fileExtension: "doc")
             XCTAssertThrowsError(try CompoundFile(data: data))
         }
-        // CyclicFAT.cfs and _thumbs_bug_24.db open with their damage reported: see RobustnessTests.
-        do {
-            /* ironfede/openmcdf */
-            let data = try getData(name: "no_sectors", fileExtension: "doc")
-            XCTAssertThrowsError(try CompoundFile(data: data))
-        }
+        // CyclicFAT.cfs, _thumbs_bug_24.db, corrupted-sector-chain.cfs, corrupted-sector-chain-2.doc and
+        // no_sectors.doc open with their damage reported: see RobustnessTests.
     }
 
     func testPerformance1() throws {

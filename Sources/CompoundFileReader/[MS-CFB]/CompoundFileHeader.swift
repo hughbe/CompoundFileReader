@@ -10,6 +10,10 @@ import WindowsDataTypes
 
 /// [MS-CFB] 2.2 Compound File Header
 /// The Compound File Header structure MUST be at the beginning of the file (offset 0).
+///
+/// Every field is as stored in the file. Only the signature is checked here: `CompoundFile` works out the
+/// version, sector sizes and mini stream cutoff to use when these fields are damaged, and reports the
+/// damage in `CompoundFile.warnings`.
 public struct CompoundFileHeader: CustomDebugStringConvertible {
     public let signature: UInt64
     public let clsid: GUID
@@ -52,9 +56,6 @@ public struct CompoundFileHeader: CustomDebugStringConvertible {
         /// Byte Order (2 bytes): This field MUST be set to 0xFFFE. This field is a byte order mark for all integer
         /// field specifying little-endian byte order.
         self.byteOrder = try dataStream.read(endianess: .littleEndian)
-        if self.byteOrder != 0xFFFE {
-            throw CompoundFileError.invalidByteOrder(byteOrder: self.byteOrder)
-        }
         
         /// Sector Shift (2 bytes): This field MUST be set to 0x0009, or 0x000c, depending on the Major
         /// Version field. This field specifies the sector size of the compound file as a power of 2
@@ -65,9 +66,6 @@ public struct CompoundFileHeader: CustomDebugStringConvertible {
         /// Mini Sector Shift (2 bytes): This field MUST be set to 0x0006. This field specifies the sector size of
         /// the Mini Stream as a power of 2. The sector size of the Mini Stream MUST be 64 bytes
         self.miniSectorShift = try dataStream.read(endianess: .littleEndian)
-        if self.miniSectorShift != 0x0006 {
-            throw CompoundFileError.invalidMiniSectorShift(miniSectorShift: self.miniSectorShift)
-        }
         
         /// Reserved (6 bytes): This field MUST be set to all zeroes.
         self.reserved1 = try dataStream.read(type: type(of: self.reserved1))
@@ -94,9 +92,6 @@ public struct CompoundFileHeader: CustomDebugStringConvertible {
         /// and mini stream, and that cutoff is 4,096 bytes. Any user-defined data stream that is greater than
         /// or equal to this cutoff size must be allocated as normal sectors from the FAT
         self.miniStreamCutoffSize = try dataStream.read(endianess: .littleEndian)
-        if self.miniStreamCutoffSize != 0x00001000 {
-            throw CompoundFileError.invalidMiniStreamCutoffSize(miniStreamCutoffSize: self.miniStreamCutoffSize)
-        }
         
         /// First Mini FAT Sector Location (4 bytes): This integer field contains the starting sector number for
         /// the mini FAT.
@@ -124,17 +119,6 @@ public struct CompoundFileHeader: CustomDebugStringConvertible {
         }
         
         self.DIFAT = difat
-        
-        if self.majorVersion != 0x0003 && self.majorVersion != 0x0004 {
-            throw CompoundFileError.invalidVersion(version: self.majorVersion)
-        }
-        if (self.majorVersion == 0x0003 && self.sectorShift != 0x0009) ||
-            (self.majorVersion == 0x0004 && self.sectorShift != 0x000C) {
-            throw CompoundFileError.invalidSectorShift(sectorShift: self.sectorShift)
-        }
-        if self.majorVersion == 0x0003 && self.numberOfDirectorySectors != 0x0 {
-            throw CompoundFileError.invalidNumberOfDirectorySectors(numberOfDirectorySectors: self.numberOfDirectorySectors)
-        }
     }
 
     public var debugDescription: String {
