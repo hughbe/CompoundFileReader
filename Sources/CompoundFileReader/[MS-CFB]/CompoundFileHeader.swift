@@ -15,23 +15,41 @@ import WindowsDataTypes
 /// version, sector sizes and mini stream cutoff to use when these fields are damaged, and reports the
 /// damage in `CompoundFile.warnings`.
 public struct CompoundFileHeader: CustomDebugStringConvertible {
+    /// Header Signature: 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, read as a little-endian integer.
     public let signature: UInt64
+    /// Header CLSID: reserved and unused; MUST be all zeroes.
     public let clsid: GUID
+    /// Minor Version: SHOULD be 0x003E.
     public let minorVersion: UInt16
+    /// Major Version: MUST be 3 or 4. `CompoundFile.majorVersion` is the version used to read the file.
     public let majorVersion: UInt16
+    /// Byte Order: MUST be 0xFFFE (little-endian).
     public let byteOrder: UInt16
+    /// Sector Shift: the sector size as a power of 2. MUST be 9 (512 bytes) in version 3 and 12 (4096 bytes) in version 4. `CompoundFile.sectorSize` is the size used.
     public let sectorShift: UInt16
+    /// Mini Sector Shift: MUST be 6 (64-byte mini sectors).
     public let miniSectorShift: UInt16
+    /// Reserved: MUST be all zeroes.
     public let reserved1: (UInt8, UInt8, UInt8, UInt8, UInt8, UInt8)
+    /// Number of Directory Sectors: MUST be 0 in version 3, which doesn't record it.
     public let numberOfDirectorySectors: UInt32
+    /// Number of FAT Sectors.
     public let numberOfFATSectors: UInt32
+    /// First Directory Sector Location: where the directory's chain starts.
     public let firstDirectorySectorLocation: UInt32
+    /// Transaction Signature Number: MAY count saves by implementations that support transactions; otherwise 0.
     public let transactionSignatureNumber: UInt32
+    /// Mini Stream Cutoff Size: MUST be 4096. `CompoundFile.miniStreamCutoffSize` is the size used.
     public let miniStreamCutoffSize: UInt32
+    /// First Mini FAT Sector Location: where the Mini FAT's chain starts.
     public let firstMiniFATSectorLocation: UInt32
+    /// Number of Mini FAT Sectors.
     public let numberOfMiniFATSectors: UInt32
+    /// First DIFAT Sector Location: where the DIFAT's chain starts, or ENDOFCHAIN if there are no DIFAT sectors.
     public let firstDIFATSectorLocation: UInt32
+    /// Number of DIFAT Sectors.
     public let numberOfDIFATSectors: UInt32
+    /// DIFAT: the first 109 FAT sector locations. Unused entries are FREESECT.
     public let DIFAT: [UInt32]
 
     internal init(dataStream: inout DataStream) throws {
@@ -121,6 +139,7 @@ public struct CompoundFileHeader: CustomDebugStringConvertible {
         self.DIFAT = difat
     }
 
+    /// Every field, one per line.
     public var debugDescription: String {
         var s = ""
         s += "- Header\n"

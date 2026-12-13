@@ -63,10 +63,10 @@ for warning in file.validate() {
 
 Every structure in the file can be read as stored:
 
-- the header (`header`), and the sectors of the FAT, DIFAT, Mini FAT, directory and mini stream (`fatSectorLocations` and so on);
+- the header as stored (`header`), the values used to read the file where they differ because the header is damaged (`majorVersion`, `sectorSize`, `miniStreamCutoffSize`), and the sectors of the FAT, DIFAT, Mini FAT, directory and mini stream (`fatSectorLocations` and so on);
 - the FAT and Mini FAT (`fat`, `fatEntry(_:)`, `miniFAT`, `miniFATEntry(_:)`), and the sectors the FAT marks free (`freeSectorLocations`);
 - every directory entry, including unallocated entries and entries that are not in the directory tree (`directoryEntries`, `directoryEntry(_:)`, `getStorage(entryID:)`, `isReachable(entryID:)`);
-- raw sectors and mini sectors (`readSector(_:)`, `readMiniSector(_:)`), and the chain of any stream (`sectorChain()`).
+- raw sectors and mini sectors (`readSector(_:)`, `readMiniSector(_:)`), the chain of any stream (`sectorChain()`), and how fragmented it is (`openStream().fragmentCount`).
 
 As well as defects, `validate()` reports what an earlier version of the file may have left behind: chains that continue after their stream ends (`chainLongerThanStream`), unallocated directory entries that still hold a name or data (`unallocatedEntryNotEmpty`), entries that are not in the directory tree (`unreachableEntry`), and header counts that don't match the file (`headerCountMismatch`).
 

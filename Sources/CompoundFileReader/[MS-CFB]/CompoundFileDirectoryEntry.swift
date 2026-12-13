@@ -31,6 +31,7 @@ import WindowsDataTypes
 /// can exceed the number of storage objects and stream objects due to unallocated directory entries.
 /// The detailed Directory Entry structure is specified below.
 public struct CompoundFileDirectoryEntry: CustomDebugStringConvertible {
+    /// The size of a directory entry in bytes.
     public static let size: UInt32 = 128
 
     /// The entry's stream ID: its index in the directory.
@@ -88,7 +89,7 @@ public struct CompoundFileDirectoryEntry: CustomDebugStringConvertible {
     /// zeroes in a storage or root storage directory entry is valid, and indicates that no object class is
     /// associated with the storage. If an implementation of the file format enables applications to create
     /// storage objects without explicitly setting an object class GUID, it MUST write all zeroes by default.
-    /// If this value is not all zeroe the object class GUID can be used as a parameter to start
+    /// If this value is not all zeroes, the object class GUID can be used as a parameter to start
     /// applications.
     /// Value                              | Meaning
     /// ------------------------------------------------------------------------------------
@@ -99,7 +100,7 @@ public struct CompoundFileDirectoryEntry: CustomDebugStringConvertible {
     /// root storage object. For a stream object, this field SHOULD be set to all zeroes because many
     /// implementations provide no way for applications to retrieve state bits from a stream object. If an
     /// implementation of the file format enables applications to create storage objects without explicitly
-    /// setting state bitit MUST write all zeroes by default
+    /// setting state bits, it MUST write all zeroes by default.
     /// Value      | Meaning
     /// -------------------------------------------------------------------------------
     /// 0x00000000 | Default value when no state bits are explicitly set on the object.
@@ -108,7 +109,7 @@ public struct CompoundFileDirectoryEntry: CustomDebugStringConvertible {
     /// Creation Time (8 bytes): This field contains the creation time for a storage object, or all zeroes to
     /// indicate that the creation time of the storage object was not recorded. The Windows FILETIME
     /// structure is used to represent this field in UTC. For a stream object, this field MUST be all zeroes.
-    /// For a root storage object, this field MUST be all zeroeand the creation time is retrieved or set on
+    /// For a root storage object, this field MUST be all zeroes and the creation time is retrieved or set on
     /// the compound file itself.
     /// Value              | Meaning
     /// ------------------------------------------------------------------
@@ -118,7 +119,7 @@ public struct CompoundFileDirectoryEntry: CustomDebugStringConvertible {
     /// Modified Time (8 bytes): This field contains the modification time for a storage object, or all
     /// zeroes to indicate that the modified time of the storage object was not recorded. The Windows
     /// FILETIME structure is used to represent this field in UTC. For a stream object, this field MUST be
-    /// all zeroes. For a root storage object, this field MAY<2> be set to all zeroeand the modified time
+    /// all zeroes. For a root storage object, this field MAY be set to all zeroes and the modified time
     /// is retrieved or set on the compound file itself
     /// Value              | Meaning
     /// -------------------|----------------------------------------------
@@ -201,6 +202,7 @@ public struct CompoundFileDirectoryEntry: CustomDebugStringConvertible {
         return nil
     }
 
+    /// Every field, one per line.
     public var debugDescription: String {
         var s = ""
         s += "-- CompoundFileEntry \(id) --\n"
