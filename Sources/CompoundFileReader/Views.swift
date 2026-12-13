@@ -202,6 +202,26 @@ internal struct DirectoryView {
         return nameLength % 2 == 0 && nameLength <= 64
     }
 
+    /// Whether unallocated entry `id` holds nothing left over from an earlier entry: no name, CLSID, state
+    /// bits, times, start sector or size. [MS-CFB] 2.6.3 says a free entry is all zeroes apart from NOSTREAM
+    /// sibling and child IDs, but writers commonly leave the color flag black, the IDs zero and the start
+    /// sector ENDOFCHAIN, so those are allowed.
+    func isEmptyUnallocated(_ id: UInt32) -> Bool {
+        let base = offset(id)
+        for position in stride(from: 0, to: 64, by: 4) where file.uint32(at: base + position) != 0 {
+            return false
+        }
+        guard nameLength(id) == 0 else {
+            return false
+        }
+        for position in stride(from: 80, to: 116, by: 4) where file.uint32(at: base + position) != 0 {
+            return false
+        }
+        let start = startSector(id)
+        return (start == 0 || start == CompoundFileSector.ENDOFCHAIN || start == CompoundFileSector.FREESECT) &&
+            file.uint64(at: base + 120) == 0
+    }
+
     /// The number of UTF-16 code units in entry `id`'s name: from its name length if that is valid,
     /// otherwise up to the first NUL.
     func nameUnitCount(_ id: UInt32) -> Int {

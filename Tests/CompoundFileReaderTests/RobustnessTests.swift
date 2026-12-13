@@ -156,11 +156,36 @@ final class RobustnessTests: XCTestCase {
         }
     }
 
+    func testForensicChecks() throws {
+        // validate() reports what's left over from earlier versions of a file, even though it can be read.
+        var data = try getData(name: "edge_v3", fileExtension: "cfb")
+        func set(_ offset: Int, _ bytes: [UInt8]) { data.replaceSubrange(offset..<(offset + bytes.count), with: bytes) }
+        set(64, [9, 0, 0, 0])            // header: number of mini FAT sectors (the file has 1)
+        set(15616 + 120, [0, 0x10])       // entry 6, "S/E": 5000 bytes -> 4096, leaving 2 sectors of slack
+        set(16128, [0x58, 0])             // unallocated entry 10: the name "X"
+        set(16128 + 64, [4, 0])
+        let file = try CompoundFile(data: data)
+        XCTAssertEqual([], file.warnings)
+        let warnings = file.validate()
+        XCTAssertEqual(3, warnings.count, "\(warnings)")
+        XCTAssertEqual(.headerCountMismatch(field: "number of mini FAT sectors", value: 9, actual: 1), warnings.first)
+        XCTAssert(warnings.contains(.unallocatedEntryNotEmpty(entryID: 10, name: "X")), "\(warnings)")
+        XCTAssert(warnings.contains { if case .chainLongerThanStream(6, _, 2, false) = $0 { return true } else { return false } }, "\(warnings)")
+        XCTAssertEqual(4096, try file.storage(atPath: "S/E")!.readData().count)
+
+        // The mini stream's chain, which is the root entry's: 4288 bytes -> 512, leaving 8 sectors of slack.
+        set(14848 + 120, [0, 2])
+        XCTAssert(try CompoundFile(data: data).validate().contains {
+            if case .chainLongerThanStream(0, _, 8, false) = $0 { return true } else { return false }
+        })
+    }
+
     func testCyclicFAT() throws {
         // Used to hang. The directory chain is a sector that refers to itself.
         let file = try CompoundFile(data: try getData(name: "CyclicFAT", fileExtension: "cfs"))
         XCTAssertEqual([.chainCycle(chain: .directory, sector: 1)], file.warnings)
-        XCTAssertEqual(file.warnings + [.entryOutOfRange(parentID: 2, entryID: 5), .entryOutOfRange(parentID: 2, entryID: 6)], file.validate())
+        XCTAssertEqual(file.warnings + [.headerCountMismatch(field: "number of mini FAT sectors", value: 1, actual: 3),
+                                        .entryOutOfRange(parentID: 2, entryID: 5), .entryOutOfRange(parentID: 2, entryID: 6)], file.validate())
         let stream = file.storage(atPath: "MyStorage/MyStream")!
         XCTAssertEqual("6caf38d537984e261527b8caef5f990fb91415a1db917198821a79ed28997973", sha256(try stream.readData()))
         XCTAssertNotNil(file.storage(atPath: "MyStorage/AnotherStorage"))
@@ -274,6 +299,7 @@ final class RobustnessTests: XCTestCase {
         ("testDamagedDirectoryChain", testDamagedDirectoryChain),
         ("testUnreadableFiles", testUnreadableFiles),
         ("testDamagedHeaders", testDamagedHeaders),
+        ("testForensicChecks", testForensicChecks),
         ("testCyclicFAT", testCyclicFAT),
         ("testThumbsDB", testThumbsDB),
         ("testDamagedDirectoryEntries", testDamagedDirectoryEntries),

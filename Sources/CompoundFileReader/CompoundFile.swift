@@ -609,7 +609,7 @@ public final class CompoundFile: CustomStringConvertible {
     /// Follows a chain of structural sectors (DIFAT, directory, Mini FAT, mini stream) leniently: stops at
     /// ENDOFCHAIN or after `stopAfter` sectors, or, with a warning, at a value that is not a sector in the
     /// file, or before the first sector that would repeat.
-    private static func followStructureChain(start: UInt32, chain: CompoundFileWarning.Chain, sectorCount: Int,
+    internal static func followStructureChain(start: UInt32, chain: CompoundFileWarning.Chain, sectorCount: Int,
                                              stopAfter: Int = .max, warnings: inout [CompoundFileWarning],
                                              next: (UInt32) -> UInt32) -> [UInt32] {
         let isSector = { (sector: UInt32) in sector <= CompoundFileSector.MAXREGSECT && clampedInt(sector) < sectorCount }
