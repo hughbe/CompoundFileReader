@@ -7,18 +7,19 @@
 
 /// An error that stops a compound file from being opened, or a stream from being read.
 public enum CompoundFileError: Error, Equatable {
+    /// The data does not start with the compound file signature.
     case invalidSignature(signature: UInt64)
+
+    /// The major version is neither 3 nor 4, and the sector shift doesn't say which it should be.
     case invalidVersion(version: UInt16)
-    case invalidByteOrder(byteOrder: UInt16)
-    case invalidSectorShift(sectorShift: UInt16)
-    case invalidMiniSectorShift(miniSectorShift: UInt16)
-    case invalidMiniStreamCutoffSize(miniStreamCutoffSize: UInt32)
-    case invalidNumberOfDirectorySectors(numberOfDirectorySectors: UInt32)
+
+    /// A directory entry's name length is odd or more than 64 bytes.
     case invalidEntryNameLength(entryNameLength: UInt16)
+
+    /// A directory entry's object type is not a storage, stream or root storage.
     case invalidEntryObjectType(objectType: UInt8)
-    case invalidEntryColorFlag(colorFlag: UInt8)
-    case invalidEntryStartSectorLocation(startSectorLocation: UInt32)
-    case invalidEntryStreamSize(streamSize: UInt64)
+
+    /// There is no directory entry with this ID.
     case invalidEntryID(entryID: UInt32)
 
     /// The data is too short to hold a compound file header.

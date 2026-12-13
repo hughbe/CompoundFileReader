@@ -33,6 +33,13 @@ public final class CompoundFile: CustomStringConvertible {
     /// The size of a mini sector in bytes (always 64).
     public let miniSectorSize: Int
 
+    /// The major version used to read the file: 3 or 4. This is `header.majorVersion` unless that is
+    /// damaged, in which case it is worked out from the sector shift.
+    public let majorVersion: UInt16
+
+    /// Streams smaller than this many bytes are in the mini stream (always 4096).
+    public let miniStreamCutoffSize: UInt32
+
     /// The number of sectors after the header that are at least partly in the file. If the file ends part
     /// way through its last sector, the missing bytes read as zeroes.
     public let sectorCount: Int
@@ -80,15 +87,40 @@ public final class CompoundFile: CustomStringConvertible {
         var headerStream = DataStream(data)
         let header = try CompoundFileHeader(dataStream: &headerStream)
         self.header = header
-        let sectorSize = 1 << Int(header.sectorShift)
+
+        // Fields that [MS-CFB] fixes for each version can be worked out when they are damaged. Only an
+        // unknown version with an unknown sector shift is beyond repair.
+        var warnings = [CompoundFileWarning]()
+        let majorVersion: UInt16
+        switch (header.majorVersion, header.sectorShift) {
+        case (3, _), (4, _):
+            majorVersion = header.majorVersion
+        case (_, 9), (_, 12):
+            majorVersion = header.sectorShift == 9 ? 3 : 4
+            warnings.append(.invalidHeaderField(field: "major version", value: UInt32(header.majorVersion), assumed: UInt32(majorVersion)))
+        default:
+            throw CompoundFileError.invalidVersion(version: header.majorVersion)
+        }
+        self.majorVersion = majorVersion
+        let sectorShift: UInt16 = majorVersion == 3 ? 9 : 12
+        if header.sectorShift != sectorShift {
+            warnings.append(.invalidHeaderField(field: "sector shift", value: UInt32(header.sectorShift), assumed: UInt32(sectorShift)))
+        }
+        if header.miniSectorShift != 6 {
+            warnings.append(.invalidHeaderField(field: "mini sector shift", value: UInt32(header.miniSectorShift), assumed: 6))
+        }
+        if header.miniStreamCutoffSize != 4096 {
+            warnings.append(.invalidHeaderField(field: "mini stream cutoff size", value: header.miniStreamCutoffSize, assumed: 4096))
+        }
+        self.miniStreamCutoffSize = 4096
+
+        let sectorSize = 1 << Int(sectorShift)
         self.sectorSize = sectorSize
-        self.miniSectorSize = 1 << Int(header.miniSectorShift)
+        self.miniSectorSize = 64
         let sectorCount = min(data.count > sectorSize ? (data.count - 1) / sectorSize : 0,
                               Int(CompoundFileSector.MAXREGSECT) + 1)
         self.sectorCount = sectorCount
         let entriesPerSector = sectorSize / 4
-
-        var warnings = [CompoundFileWarning]()
         var fatLocations = [UInt32]()
         var difatLocations = [UInt32]()
         var directorySectors = [UInt32]()
@@ -97,7 +129,7 @@ public final class CompoundFile: CustomStringConvertible {
         var miniSectorCapacity = 0
 
         try data.withUnsafeBytes { bytes in
-            let file = FileBytes(bytes: bytes, sectorSize: sectorSize, sectorCount: sectorCount, majorVersion: header.majorVersion)
+            let file = FileBytes(bytes: bytes, sectorSize: sectorSize, sectorCount: sectorCount, majorVersion: majorVersion)
 
             // FAT sector locations: enough to describe every sector in the file. The first 109 are in the
             // header; the rest are in the DIFAT sector chain.
@@ -325,7 +357,7 @@ public final class CompoundFile: CustomStringConvertible {
         guard offset >= 0, count >= 0, UInt64(offset) + UInt64(count) <= streamSize else {
             throw CompoundFileError.invalidRange(offset: offset, count: count, streamSize: streamSize)
         }
-        let mini = directory.usesMiniStream(entryID, cutoff: header.miniStreamCutoffSize)
+        let mini = directory.usesMiniStream(entryID, cutoff: miniStreamCutoffSize)
         let capacity = mini ? UInt64(miniSectorCapacity) * UInt64(miniSectorSize) : UInt64(sectorCount) * UInt64(sectorSize)
         guard streamSize <= capacity else {
             throw CompoundFileError.streamTooLarge(streamSize: streamSize)
@@ -342,7 +374,7 @@ public final class CompoundFile: CustomStringConvertible {
                 return
             }
             let streamSize = directory.streamSize(entryID)
-            let mini = directory.usesMiniStream(entryID, cutoff: header.miniStreamCutoffSize)
+            let mini = directory.usesMiniStream(entryID, cutoff: miniStreamCutoffSize)
             let unit = mini ? miniSectorSize : sectorSize
 
             let firstUnit = offset / unit
@@ -526,7 +558,7 @@ public final class CompoundFile: CustomStringConvertible {
 
     internal func withFile<T>(_ body: (FileBytes) throws -> T) rethrows -> T {
         return try fileData.withUnsafeBytes { bytes in
-            try body(FileBytes(bytes: bytes, sectorSize: sectorSize, sectorCount: sectorCount, majorVersion: header.majorVersion))
+            try body(FileBytes(bytes: bytes, sectorSize: sectorSize, sectorCount: sectorCount, majorVersion: majorVersion))
         }
     }
 

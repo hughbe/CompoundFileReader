@@ -104,7 +104,7 @@ public struct CompoundFileStorage: CustomStringConvertible {
 
     /// Whether the stream's data is in the mini stream rather than in regular sectors.
     public var usesMiniStream: Bool {
-        return file.withDirectory { $0.usesMiniStream(entryID, cutoff: file.header.miniStreamCutoffSize) }
+        return file.withDirectory { $0.usesMiniStream(entryID, cutoff: file.miniStreamCutoffSize) }
     }
 
     /// The sectors (or mini sectors, if `usesMiniStream`) that hold the stream's data, in order, up to

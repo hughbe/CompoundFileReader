@@ -33,6 +33,11 @@ public enum CompoundFileWarning: Equatable, CustomStringConvertible {
     /// The chain visited `sector` a second time. The chain was read up to the sector before it.
     case chainCycle(chain: Chain, sector: UInt32)
 
+    /// The header's `field` is `value`, which [MS-CFB] doesn't allow; `assumed` was used instead.
+    /// The fields worked out this way are the major version (from the sector shift), the sector shift
+    /// (from the major version), the mini sector shift and the mini stream cutoff size.
+    case invalidHeaderField(field: String, value: UInt32, assumed: UInt32)
+
     /// FAT sector number `index` is at `location`, which is not in the file. Its FAT entries were treated as FREESECT.
     case fatSectorMissing(index: Int, location: UInt32)
 
@@ -85,6 +90,8 @@ public enum CompoundFileWarning: Equatable, CustomStringConvertible {
             return "The \(chain.rawValue) chain refers to sector \(hex(sector)), which is not in the file."
         case let .chainCycle(chain, sector):
             return "The \(chain.rawValue) chain visits sector \(hex(sector)) twice."
+        case let .invalidHeaderField(field, value, assumed):
+            return "The header's \(field) is \(hex(value)); \(hex(assumed)) was used instead."
         case let .fatSectorMissing(index, location):
             return "FAT sector \(index) is at \(hex(location)), which is not in the file."
         case let .entryOutOfRange(parentID, entryID):

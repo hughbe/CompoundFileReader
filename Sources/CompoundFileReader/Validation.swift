@@ -17,7 +17,13 @@ extension CompoundFile {
             let directory = chains.directory
             let fat = chains.fat
 
-            if header.majorVersion == 4 && Int(header.numberOfDirectorySectors) != directorySectorLocations.count {
+            if header.byteOrder != 0xFFFE {
+                result.append(.invalidHeaderField(field: "byte order", value: UInt32(header.byteOrder), assumed: 0xFFFE))
+            }
+            if majorVersion == 3 && header.numberOfDirectorySectors != 0 {
+                result.append(.headerCountMismatch(field: "number of directory sectors", value: header.numberOfDirectorySectors, actual: 0))
+            }
+            if majorVersion == 4 && Int(header.numberOfDirectorySectors) != directorySectorLocations.count {
                 result.append(.headerCountMismatch(field: "number of directory sectors", value: header.numberOfDirectorySectors,
                                                    actual: UInt32(directorySectorLocations.count)))
             }
@@ -57,7 +63,7 @@ extension CompoundFile {
                 guard size > 0 else {
                     return
                 }
-                let mini = directory.usesMiniStream(id, cutoff: header.miniStreamCutoffSize)
+                let mini = directory.usesMiniStream(id, cutoff: miniStreamCutoffSize)
                 do {
                     try checkRead(entryID: id, offset: 0, count: 0)
                     let unit = UInt64(mini ? miniSectorSize : sectorSize)

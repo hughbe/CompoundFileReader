@@ -113,6 +113,47 @@ final class RobustnessTests: XCTestCase {
         }
     }
 
+    func testDamagedHeaders() throws {
+        // Header fields that [MS-CFB] fixes for each version are worked out when they are damaged.
+        let wordDocument = "1dd0999f3761e5fbeac702710c9a3a558d7252445b0f5056075069b1f56fdb03"
+        let cases: [(name: String, fileExtension: String, warnings: [CompoundFileWarning])] = [
+            ("corrupted-sector-chain", "cfs", [.invalidHeaderField(field: "sector shift", value: 5, assumed: 9),
+                                               .invalidHeaderField(field: "mini sector shift", value: 2, assumed: 6)]),
+            ("corrupted-sector-chain-2", "doc", [.invalidHeaderField(field: "sector shift", value: 1, assumed: 9)]),
+            ("no_sectors", "doc", [.invalidHeaderField(field: "sector shift", value: 25, assumed: 9)]),
+        ]
+        for (name, fileExtension, warnings) in cases {
+            let file = try CompoundFile(data: try getData(name: name, fileExtension: fileExtension))
+            XCTAssertEqual(warnings, file.warnings, name)
+            XCTAssertEqual(512, file.sectorSize, name)
+            XCTAssertEqual(6, file.rootStorage.orderedChildren.count, name)
+            XCTAssertEqual(wordDocument, sha256(try file.rootStorage["WordDocument"]!.readData()), name)
+        }
+
+        // Unknown versions, mini stream cutoffs and byte orders, in an otherwise valid file.
+        var data = try getData(name: "edge_v3", fileExtension: "cfb")
+        data[26] = 7 // major version
+        data[28] = 0 // byte order
+        data[56] = 0 // mini stream cutoff size: 0x1000 -> 0
+        data[57] = 0
+        let file = try CompoundFile(data: data)
+        XCTAssertEqual(3, file.majorVersion)
+        XCTAssertEqual(4096, file.miniStreamCutoffSize)
+        XCTAssertEqual([.invalidHeaderField(field: "major version", value: 7, assumed: 3),
+                        .invalidHeaderField(field: "mini stream cutoff size", value: 0, assumed: 4096)], file.warnings)
+        XCTAssertEqual(file.warnings + [.invalidHeaderField(field: "byte order", value: 0xFF00, assumed: 0xFFFE)], file.validate())
+        try assertStreams(file, readable: Array(RobustnessTests.edgeStreams.keys))
+
+        // A version that can't be worked out.
+        data[30] = 7 // sector shift
+        XCTAssertThrowsError(try CompoundFile(data: data)) { XCTAssertEqual(.invalidVersion(version: 7), $0 as? CompoundFileError) }
+        // Not a compound file at all.
+        data[0] = 0
+        XCTAssertThrowsError(try CompoundFile(data: data)) {
+            guard case .invalidSignature? = $0 as? CompoundFileError else { return XCTFail("\($0)") }
+        }
+    }
+
     func testCyclicFAT() throws {
         // Used to hang. The directory chain is a sector that refers to itself.
         let file = try CompoundFile(data: try getData(name: "CyclicFAT", fileExtension: "cfs"))
@@ -227,6 +268,7 @@ final class RobustnessTests: XCTestCase {
         ("testDamagedCraftedFiles", testDamagedCraftedFiles),
         ("testDamagedDirectoryChain", testDamagedDirectoryChain),
         ("testUnreadableFiles", testUnreadableFiles),
+        ("testDamagedHeaders", testDamagedHeaders),
         ("testCyclicFAT", testCyclicFAT),
         ("testThumbsDB", testThumbsDB),
         ("testDamagedDirectoryEntries", testDamagedDirectoryEntries),
