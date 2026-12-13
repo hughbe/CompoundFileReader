@@ -10,24 +10,46 @@ import WindowsDataTypes
 
 /// [MS-CFB] 2.2 Compound File Header
 /// The Compound File Header structure MUST be at the beginning of the file (offset 0).
-internal struct CompoundFileHeader: CustomDebugStringConvertible {
+///
+/// Every field is as stored in the file. Only the signature is checked here: `CompoundFile` works out the
+/// version, sector sizes and mini stream cutoff to use when these fields are damaged, and reports the
+/// damage in `CompoundFile.warnings`.
+public struct CompoundFileHeader: CustomDebugStringConvertible {
+    /// Header Signature: 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, read as a little-endian integer.
     public let signature: UInt64
+    /// Header CLSID: reserved and unused; MUST be all zeroes.
     public let clsid: GUID
+    /// Minor Version: SHOULD be 0x003E.
     public let minorVersion: UInt16
+    /// Major Version: MUST be 3 or 4. `CompoundFile.majorVersion` is the version used to read the file.
     public let majorVersion: UInt16
+    /// Byte Order: MUST be 0xFFFE (little-endian).
     public let byteOrder: UInt16
+    /// Sector Shift: the sector size as a power of 2. MUST be 9 (512 bytes) in version 3 and 12 (4096 bytes) in version 4. `CompoundFile.sectorSize` is the size used.
     public let sectorShift: UInt16
+    /// Mini Sector Shift: MUST be 6 (64-byte mini sectors).
     public let miniSectorShift: UInt16
+    /// Reserved: MUST be all zeroes.
     public let reserved1: (UInt8, UInt8, UInt8, UInt8, UInt8, UInt8)
+    /// Number of Directory Sectors: MUST be 0 in version 3, which doesn't record it.
     public let numberOfDirectorySectors: UInt32
+    /// Number of FAT Sectors.
     public let numberOfFATSectors: UInt32
+    /// First Directory Sector Location: where the directory's chain starts.
     public let firstDirectorySectorLocation: UInt32
+    /// Transaction Signature Number: MAY count saves by implementations that support transactions; otherwise 0.
     public let transactionSignatureNumber: UInt32
+    /// Mini Stream Cutoff Size: MUST be 4096. `CompoundFile.miniStreamCutoffSize` is the size used.
     public let miniStreamCutoffSize: UInt32
+    /// First Mini FAT Sector Location: where the Mini FAT's chain starts.
     public let firstMiniFATSectorLocation: UInt32
+    /// Number of Mini FAT Sectors.
     public let numberOfMiniFATSectors: UInt32
+    /// First DIFAT Sector Location: where the DIFAT's chain starts, or ENDOFCHAIN if there are no DIFAT sectors.
     public let firstDIFATSectorLocation: UInt32
+    /// Number of DIFAT Sectors.
     public let numberOfDIFATSectors: UInt32
+    /// DIFAT: the first 109 FAT sector locations. Unused entries are FREESECT.
     public let DIFAT: [UInt32]
 
     internal init(dataStream: inout DataStream) throws {
@@ -52,9 +74,6 @@ internal struct CompoundFileHeader: CustomDebugStringConvertible {
         /// Byte Order (2 bytes): This field MUST be set to 0xFFFE. This field is a byte order mark for all integer
         /// field specifying little-endian byte order.
         self.byteOrder = try dataStream.read(endianess: .littleEndian)
-        if self.byteOrder != 0xFFFE {
-            throw CompoundFileError.invalidByteOrder(byteOrder: self.byteOrder)
-        }
         
         /// Sector Shift (2 bytes): This field MUST be set to 0x0009, or 0x000c, depending on the Major
         /// Version field. This field specifies the sector size of the compound file as a power of 2
@@ -65,9 +84,6 @@ internal struct CompoundFileHeader: CustomDebugStringConvertible {
         /// Mini Sector Shift (2 bytes): This field MUST be set to 0x0006. This field specifies the sector size of
         /// the Mini Stream as a power of 2. The sector size of the Mini Stream MUST be 64 bytes
         self.miniSectorShift = try dataStream.read(endianess: .littleEndian)
-        if self.miniSectorShift != 0x0006 {
-            throw CompoundFileError.invalidMiniSectorShift(miniSectorShift: self.miniSectorShift)
-        }
         
         /// Reserved (6 bytes): This field MUST be set to all zeroes.
         self.reserved1 = try dataStream.read(type: type(of: self.reserved1))
@@ -94,9 +110,6 @@ internal struct CompoundFileHeader: CustomDebugStringConvertible {
         /// and mini stream, and that cutoff is 4,096 bytes. Any user-defined data stream that is greater than
         /// or equal to this cutoff size must be allocated as normal sectors from the FAT
         self.miniStreamCutoffSize = try dataStream.read(endianess: .littleEndian)
-        if self.miniStreamCutoffSize != 0x00001000 {
-            throw CompoundFileError.invalidMiniStreamCutoffSize(miniStreamCutoffSize: self.miniStreamCutoffSize)
-        }
         
         /// First Mini FAT Sector Location (4 bytes): This integer field contains the starting sector number for
         /// the mini FAT.
@@ -124,20 +137,10 @@ internal struct CompoundFileHeader: CustomDebugStringConvertible {
         }
         
         self.DIFAT = difat
-        
-        if self.majorVersion != 0x0003 && self.majorVersion != 0x0004 {
-            throw CompoundFileError.invalidVersion(version: self.majorVersion)
-        }
-        if (self.majorVersion == 0x0003 && self.sectorShift != 0x0009) ||
-            (self.majorVersion == 0x0004 && self.sectorShift != 0x000C) {
-            throw CompoundFileError.invalidSectorShift(sectorShift: self.sectorShift)
-        }
-        if self.majorVersion == 0x0003 && self.numberOfDirectorySectors != 0x0 {
-            throw CompoundFileError.invalidNumberOfDirectorySectors(numberOfDirectorySectors: self.numberOfDirectorySectors)
-        }
     }
 
-    var debugDescription: String {
+    /// Every field, one per line.
+    public var debugDescription: String {
         var s = ""
         s += "- Header\n"
         s += "- Signature: \(signature.hexString)\n"

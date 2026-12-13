@@ -1,6 +1,8 @@
 
 import XCTest
+#if canImport(CryptoKit)
 import CryptoKit
+#endif
 @testable import CompoundFileReader
 
 final class CompoundFileReaderTests: XCTestCase {
@@ -3122,7 +3124,8 @@ final class CompoundFileReaderTests: XCTestCase {
 
                 XCTAssertEqual("\u{01}CompObj", storage.children["\u{01}CompObj"]!.name)
                 XCTAssertEqual(0x0000000000000079, storage.children["\u{01}CompObj"]!.count)
-                XCTAssertEqual([0xD8, 0x12, 0x9D, 0xE4, 0x28, 0x6D, 0xC4, 0xFD, 0x24, 0x5C, 0x77, 0x76, 0xB5, 0x1D, 0x76, 0xAA, 0xA7, 0x27, 0x95, 0x6E, 0x8F, 0xC8, 0x8F, 0xF9, 0x28, 0xEB, 0x69, 0xFF, 0x7F, 0xC1, 0x7E, 0x0B], [UInt8](SHA256.hash(data: storage.children["\u{01}CompObj"]!.data)))
+                // The stream's Mini FAT chain is broken, so reading it throws rather than return wrong data.
+                XCTAssertThrowsError(try storage.children["\u{01}CompObj"]!.readData()) { XCTAssertEqual(CompoundFileError.cycleInChain(sector: 0), $0 as? CompoundFileError) }
                 do {
                     var storage = storage.children["\u{01}CompObj"]!
                     XCTAssertEqual(0, storage.children.count)
@@ -3155,7 +3158,8 @@ final class CompoundFileReaderTests: XCTestCase {
 
                 XCTAssertEqual("1Table", storage.children["1Table"]!.name)
                 XCTAssertEqual(0x0000000000000B88, storage.children["1Table"]!.count)
-                XCTAssertEqual([0xB3, 0x7F, 0xD2, 0xE7, 0xC5, 0xEB, 0xE1, 0x06, 0x99, 0x37, 0x5F, 0xBB, 0xDA, 0x14, 0x3C, 0x97, 0xC1, 0x03, 0x21, 0x7E, 0x03, 0x21, 0xB7, 0xAA, 0x06, 0xEC, 0xEB, 0x68, 0x9F, 0x8C, 0x3D, 0x5D], [UInt8](SHA256.hash(data: storage.children["1Table"]!.data)))
+                // The stream's Mini FAT chain is broken, so reading it throws rather than return wrong data.
+                XCTAssertThrowsError(try storage.children["1Table"]!.readData()) { XCTAssertEqual(CompoundFileError.unexpectedSectorValue(sector: 148, value: 0xFFFFFFFF), $0 as? CompoundFileError) }
                 do {
                     var storage = storage.children["1Table"]!
                     XCTAssertEqual(0, storage.children.count)
@@ -4394,27 +4398,11 @@ final class CompoundFileReaderTests: XCTestCase {
         XCTAssertThrowsError(try CompoundFile(data: Data([])))
         do {
             /* ironfede/openmcdf */
-            let data = try getData(name: "corrupted-sector-chain-2", fileExtension: "doc")
-            XCTAssertThrowsError(try CompoundFile(data: data))
-        }
-        do {
-            /* ironfede/openmcdf */
-            let data = try getData(name: "corrupted-sector-chain", fileExtension: "cfs")
-            XCTAssertThrowsError(try CompoundFile(data: data))
-        }
-        do {
-            /* ironfede/openmcdf */
             let data = try getData(name: "corrupted-sector-chain", fileExtension: "doc")
             XCTAssertThrowsError(try CompoundFile(data: data))
         }
-        /*
         do {
-            /* ironfede/openmcdf */
-            let data = try getData(name: "CyclicFAT", fileExtension: "doc")
-            XCTAssertThrowsError(try CompoundFile(data: data))
-        }
-        do {
-            /* ironfede/openmcdf */
+            /* ironfede/openmcdf: the directory sector is all 0xFF, so there is no root entry */
             let data = try getData(name: "CorruptedDoc_bug36", fileExtension: "doc")
             XCTAssertThrowsError(try CompoundFile(data: data))
         }
@@ -4423,19 +4411,8 @@ final class CompoundFileReaderTests: XCTestCase {
             let data = try getData(name: "empty_directory_chain", fileExtension: "doc")
             XCTAssertThrowsError(try CompoundFile(data: data))
         }
-         */
-        do {
-            /* ironfede/openmcdf */
-            let data = try getData(name: "no_sectors", fileExtension: "doc")
-            XCTAssertThrowsError(try CompoundFile(data: data))
-        }
-        /*
-        do {
-            /* ironfede/openmcdf */
-            let data = try getData(name: "_thumbs_bug_24", fileExtension: "db")
-            XCTAssertThrowsError(try CompoundFile(data: data))
-        }
-        */
+        // CyclicFAT.cfs, _thumbs_bug_24.db, corrupted-sector-chain.cfs, corrupted-sector-chain-2.doc and
+        // no_sectors.doc open with their damage reported: see RobustnessTests.
     }
 
     func testPerformance1() throws {
@@ -4452,7 +4429,7 @@ final class CompoundFileReaderTests: XCTestCase {
             XCTAssertNotNil(children["__recip_version1.0_#00000000"])
 
             let substg = children["__substg1.0_0044001F"]!
-            measure(metrics: [XCTClockMetric(), XCTCPUMetric(), XCTMemoryMetric()]) {
+            measureAll {
                 for _ in 0...50_000 {
                     let _ = substg.data
                 }
@@ -4465,7 +4442,7 @@ final class CompoundFileReaderTests: XCTestCase {
             /* hughbe */
             let file = try CompoundFile(data: try getData(name: "VBA Project", fileExtension: "pps"))
             let storage = file.rootStorage.children["PowerPoint Document"]!
-            measure(metrics: [XCTClockMetric(), XCTCPUMetric(), XCTMemoryMetric()]) {
+            measureAll {
                 for _ in 0...10_000 {
                     let _ = storage.data
                 }
