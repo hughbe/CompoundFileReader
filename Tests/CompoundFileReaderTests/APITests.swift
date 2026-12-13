@@ -6,6 +6,9 @@
 //
 
 import CompoundFileReader
+#if canImport(CryptoKit)
+import CryptoKit
+#endif
 import Foundation
 import XCTest
 
@@ -84,6 +87,17 @@ final class APITests: XCTestCase {
         let damaged = try CompoundFile(data: try getData(name: "fat_cycle", fileExtension: "cfb"))
         XCTAssertThrowsError(try damaged.rootStorage["C"]!.openStream()) { XCTAssertEqual(.cycleInChain(sector: 0), $0 as? CompoundFileError) }
         XCTAssertEqual(0, try damaged.rootStorage["D"]!.openStream().count)
+    }
+
+    func testTestSHA256() throws {
+        // The tests' own SHA-256, used where CryptoKit isn't available, against FIPS 180-4's examples.
+        func hex(_ bytes: [UInt8]) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
+        XCTAssertEqual("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", hex(TestSHA256.hash(data: Data())))
+        XCTAssertEqual("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", hex(TestSHA256.hash(data: Data("abc".utf8))))
+        XCTAssertEqual("248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1",
+                       hex(TestSHA256.hash(data: Data("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq".utf8))))
+        let data = try getData(name: "custom", fileExtension: "msg")
+        XCTAssertEqual("\([UInt8](SHA256.hash(data: data)))", "\(TestSHA256.hash(data: data))")
     }
 
     func testLowLevelAccess() throws {
@@ -181,6 +195,7 @@ final class APITests: XCTestCase {
         ("testLookup", testLookup),
         ("testPartialReads", testPartialReads),
         ("testOpenStream", testOpenStream),
+        ("testTestSHA256", testTestSHA256),
         ("testLowLevelAccess", testLowLevelAccess),
         ("testConcurrentReads", testConcurrentReads),
         ("testOpenFromURL", testOpenFromURL),

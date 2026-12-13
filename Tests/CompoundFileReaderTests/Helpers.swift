@@ -6,8 +6,11 @@
 //
 
 import CompoundFileReader
+#if canImport(CryptoKit)
 import CryptoKit
+#endif
 import Foundation
+import XCTest
 
 extension Sequence where Element: FixedWidthInteger {
     var hexString: String {
@@ -57,4 +60,15 @@ func testDump(accessor: String, storage: CompoundFileStorage, level: Int = 0) ->
 
 func testDump(accessor: String, file: CompoundFile, level: Int = 0) -> String {
     return testDump(accessor: "\(accessor).rootStorage", storage: file.rootStorage, level: level)
+}
+
+extension XCTestCase {
+    /// Measures `block` with every metric this platform's XCTest has.
+    func measureAll(_ block: () -> Void) {
+#if canImport(ObjectiveC)
+        measure(metrics: [XCTClockMetric(), XCTCPUMetric(), XCTMemoryMetric()], block: block)
+#else
+        measure(block: block)
+#endif
+    }
 }

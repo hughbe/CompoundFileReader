@@ -1,6 +1,8 @@
 
 import XCTest
+#if canImport(CryptoKit)
 import CryptoKit
+#endif
 @testable import CompoundFileReader
 
 final class CompoundFileReaderTests: XCTestCase {
@@ -4427,7 +4429,7 @@ final class CompoundFileReaderTests: XCTestCase {
             XCTAssertNotNil(children["__recip_version1.0_#00000000"])
 
             let substg = children["__substg1.0_0044001F"]!
-            measure(metrics: [XCTClockMetric(), XCTCPUMetric(), XCTMemoryMetric()]) {
+            measureAll {
                 for _ in 0...50_000 {
                     let _ = substg.data
                 }
@@ -4440,7 +4442,7 @@ final class CompoundFileReaderTests: XCTestCase {
             /* hughbe */
             let file = try CompoundFile(data: try getData(name: "VBA Project", fileExtension: "pps"))
             let storage = file.rootStorage.children["PowerPoint Document"]!
-            measure(metrics: [XCTClockMetric(), XCTCPUMetric(), XCTMemoryMetric()]) {
+            measureAll {
                 for _ in 0...10_000 {
                     let _ = storage.data
                 }
