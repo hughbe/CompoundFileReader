@@ -6,7 +6,7 @@
 //
 
 /// An error that stops a compound file from being opened, or a stream from being read.
-public enum CompoundFileError: Error, Equatable {
+public enum CompoundFileError: Error, Hashable, Sendable {
     /// The data does not start with the compound file signature.
     case invalidSignature(signature: UInt64)
 
