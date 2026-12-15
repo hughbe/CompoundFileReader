@@ -14,9 +14,9 @@
 ///
 /// `CompoundFile.validate()` checks the rest of the file, and reports the other cases. Opening a file
 /// doesn't check them, so that readers that only need a few streams don't pay for a full check.
-public enum CompoundFileWarning: Equatable, CustomStringConvertible {
+public enum CompoundFileWarning: Hashable, CustomStringConvertible, Sendable {
     /// A chain of sectors that describes the file's structure.
-    public enum Chain: String, Equatable {
+    public enum Chain: String, Hashable, Sendable {
         case difat = "DIFAT"
         case directory = "directory"
         case miniFAT = "Mini FAT"
