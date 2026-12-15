@@ -7,7 +7,7 @@
 
 /// Object Type (1 byte): This field MUST be 0x00, 0x01, 0x02, or 0x05, depending on the actual type
 /// of object. All other values are not valid.
-public enum CompoundFileObjectType: UInt8 {
+public enum CompoundFileObjectType: UInt8, Sendable {
     /// Unknown or unallocated 0x00
     case unknownOrUnallocated = 0x00
     

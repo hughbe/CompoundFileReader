@@ -14,7 +14,7 @@ import WindowsDataTypes
 /// Every field is as stored in the file. Only the signature is checked here: `CompoundFile` works out the
 /// version, sector sizes and mini stream cutoff to use when these fields are damaged, and reports the
 /// damage in `CompoundFile.warnings`.
-public struct CompoundFileHeader: CustomDebugStringConvertible {
+public struct CompoundFileHeader: CustomDebugStringConvertible, Sendable {
     /// Header Signature: 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, read as a little-endian integer.
     public let signature: UInt64
     /// Header CLSID: reserved and unused; MUST be all zeroes.

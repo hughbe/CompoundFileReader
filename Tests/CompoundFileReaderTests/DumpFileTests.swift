@@ -3,7 +3,7 @@ import XCTest
 
 final class DumpFileTests: XCTestCase {
     static func dump(storage: CompoundFileStorage, level: Int) {
-        var storage = storage
+        let storage = storage
         print("\(String(repeating: "\t", count: level))Name: \(storage.name)")
         if storage.name != "Root Entry" {
             print("\(String(repeating: "\t", count: level))Data: \(storage.data)")
