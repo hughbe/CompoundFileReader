@@ -30,7 +30,7 @@ import WindowsDataTypes
 /// are 32 directory entries in a 4,096-byte directory sector (version 4 compound file). The number of directory entries
 /// can exceed the number of storage objects and stream objects due to unallocated directory entries.
 /// The detailed Directory Entry structure is specified below.
-public struct CompoundFileDirectoryEntry: CustomDebugStringConvertible {
+public struct CompoundFileDirectoryEntry: CustomDebugStringConvertible, Sendable {
     /// The size of a directory entry in bytes.
     public static let size: UInt32 = 128
 

@@ -44,7 +44,7 @@ func testDump(accessor: String, storage: CompoundFileStorage, level: Int = 0) ->
     }
     s += "\(indent)do {\n"
     s += "\(nextIndent)var storage = \(accessor)\n"
-    var storage = storage
+    let storage = storage
     s += "\(nextIndent)XCTAssertEqual(\(storage.children.count), storage.children.count)\n"
     for (index, (key, child)) in storage.children.sorted(by: { $0.key > $1.key }).enumerated() {
         s += testDump(accessor: "storage.children[\"\(escape(string: key))\"]!", storage: child, level: level + 1)
