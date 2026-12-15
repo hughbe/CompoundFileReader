@@ -59,6 +59,8 @@ for warning in file.validate() {
 }
 ```
 
+`CompoundFileWarning` and `CompoundFileError` are `Hashable` and `Sendable`, so warnings can be collected in a set, compared, or passed between tasks.
+
 ## Low-level access
 
 Every structure in the file can be read as stored:
