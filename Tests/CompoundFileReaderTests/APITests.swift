@@ -157,7 +157,7 @@ final class APITests: XCTestCase {
 
     func testConcurrentReads() throws {
         let file = try customMsg()
-        func readAll() -> [String: Data] {
+        @Sendable func readAll() -> [String: Data] {
             var result = [String: Data]()
             var queue = [file.rootStorage]
             while let storage = queue.popLast() {
@@ -174,15 +174,18 @@ final class APITests: XCTestCase {
         let expected = readAll()
         XCTAssertEqual(275, expected.count)
 
-        let lock = NSLock()
-        var mismatches = 0
-        DispatchQueue.concurrentPerform(iterations: 16) { _ in
-            let result = readAll()
-            lock.lock()
-            mismatches += result == expected ? 0 : 1
-            lock.unlock()
+        /// Counts mismatches from several threads; the lock makes it safe to share.
+        final class Counter: @unchecked Sendable {
+            private let lock = NSLock()
+            private var count = 0
+            func add(_ value: Int) { lock.lock(); count += value; lock.unlock() }
+            var value: Int { lock.lock(); defer { lock.unlock() }; return count }
         }
-        XCTAssertEqual(0, mismatches)
+        let mismatches = Counter()
+        DispatchQueue.concurrentPerform(iterations: 16) { _ in
+            mismatches.add(readAll() == expected ? 0 : 1)
+        }
+        XCTAssertEqual(0, mismatches.value)
     }
 
     func testOpenFromURLWithoutMapping() throws {
@@ -198,5 +201,15 @@ final class APITests: XCTestCase {
         let url = Bundle.module.url(forResource: "custom", withExtension: "msg")!
         let file = try CompoundFile(contentsOf: url)
         XCTAssertEqual(74, file.rootStorage.orderedChildren.count)
+    }
+
+    /// The file's low-level records are Sendable, so they can be shared between tasks. This doesn't compile if they aren't.
+    func testLowLevelTypesAreSendable() throws {
+        func requireSendable<Value: Sendable>(_ value: Value) -> Value { value }
+        let file = try customMsg()
+        XCTAssertEqual(file.header.majorVersion, requireSendable(file.header).majorVersion)
+        let root = requireSendable(file.rootStorage.entry)
+        XCTAssertEqual(.rootStorageObject, requireSendable(root.objectType!))
+        _ = requireSendable(root.colorFlag!)
     }
 }
