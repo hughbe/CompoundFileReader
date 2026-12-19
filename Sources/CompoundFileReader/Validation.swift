@@ -207,7 +207,7 @@ extension CompoundFile {
 
     /// `name` as [MS-CFB] 2.6.4 compares names: in UTF-16, each code point uppercased with the simple
     /// (one-to-one) mapping.
-    private static func comparableName(_ name: String) -> [UInt16] {
+    internal static func comparableName(_ name: String) -> [UInt16] {
         var result = [UInt16]()
         for scalar in name.unicodeScalars {
             let mapping = scalar.properties.uppercaseMapping.unicodeScalars
@@ -218,7 +218,7 @@ extension CompoundFile {
     }
 
     /// Whether `a` comes strictly before `b` in [MS-CFB] 2.6.4 order: shorter names first, then by code unit.
-    private static func isOrdered(_ a: [UInt16], _ b: [UInt16]) -> Bool {
+    internal static func isOrdered(_ a: [UInt16], _ b: [UInt16]) -> Bool {
         if a.count != b.count {
             return a.count < b.count
         }

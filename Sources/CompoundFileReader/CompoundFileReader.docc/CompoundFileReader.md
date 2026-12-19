@@ -1,6 +1,6 @@
 # ``CompoundFileReader``
 
-Read compound files: the container inside .msg, .doc, .xls, .ppt, .msi and many other formats.
+Read and write compound files, the container inside .msg, .doc, .xls, .ppt, .msi and many other formats.
 
 ## Overview
 
@@ -20,6 +20,10 @@ for child in file.rootStorage.orderedChildren {
 
 Opening is fast: only the header and the sectors that describe the file are read, and streams are read in place when asked for. A ``CompoundFile`` never changes after it is opened, so it, its storages and its streams can be used from several threads at once.
 
+### Writing files
+
+``CompoundFileWriter`` holds a tree of storages and streams in its ``CompoundFileWriter/root``, and writes it as a compound file with ``CompoundFileWriter/data()``. To change an existing file, copy it with ``CompoundFileWriter/init(copying:)``, change the tree, and write it again.
+
 ### Damaged files
 
 Opening is lenient, and records each defect it works around in ``CompoundFile/warnings``. Reading a stream is strict: it throws a ``CompoundFileError`` rather than return wrong data. ``CompoundFile/validate()`` checks the whole file against the specification, for validators and forensic tools.
@@ -31,6 +35,11 @@ Opening is lenient, and records each defect it works around in ``CompoundFile/wa
 - ``CompoundFile``
 - ``CompoundFileStorage``
 - ``CompoundFileStream``
+
+### Writing a file
+
+- ``CompoundFileWriter``
+- ``CompoundFileWriterError``
 
 ### Damage and validation
 
