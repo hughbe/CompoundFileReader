@@ -10,14 +10,14 @@ let package = Package(
         .library(name: "CompoundFileReader", targets: ["CompoundFileReader"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/hughbe/DataStream", from: "2.1.3"),
-        .package(url: "https://github.com/hughbe/WindowsDataTypes", from: "1.2.0"),
+        .package(url: "https://github.com/hughbe/DataStream", from: "2.1.5"),
+        .package(url: "https://github.com/hughbe/WindowsDataTypes", from: "1.2.3"),
     ],
     targets: [
         .target(name: "CompoundFileReader", dependencies: ["DataStream", "WindowsDataTypes"]),
         .testTarget(
             name: "CompoundFileReaderTests",
-            dependencies: ["CompoundFileReader"],
+            dependencies: ["CompoundFileReader", "WindowsDataTypes"],
             resources: [.process("Resources")]),
     ],
     swiftLanguageModes: [.v6]

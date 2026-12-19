@@ -1,16 +1,17 @@
 # CompoundFileReader
 
-Swift package to read compound file (Structured Storage File) content documented in [MS-CFB](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cfb/): the container used by .msg, .doc, .xls, .ppt, .msi, Thumbs.db and many other formats.
+Swift package to read and write compound files (Structured Storage files), documented in [MS-CFB](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-cfb/): the container used by .msg, .doc, .xls, .ppt, .msi, Thumbs.db and many other formats.
 
 - **Fast.** Opening a file only reads its header and finds the sectors that describe it. The FAT, directory and streams are read in place from the file's bytes when needed, and nothing is copied until you read a stream.
 - **Robust.** Damaged files never crash or hang the reader. Reading a stream whose sectors are broken throws an error rather than return wrong data, and the rest of the file can still be read.
 - **Thorough.** For validators and forensic tools, `validate()` checks the whole file against the specification, and every structure of the file can be inspected.
+- **Writes files too.** `CompoundFileWriter` builds a file from storages and streams, or copies an existing file so you can change it.
 
 ## Installation
 
 Add the following line to your project's SwiftPM dependencies:
 ```swift
-.package(url: "https://github.com/hughbe/CompoundFileReader", from: "2.0.0"),
+.package(url: "https://github.com/hughbe/CompoundFileReader", from: "2.1.3"),
 ```
 
 ## Reading streams
@@ -45,6 +46,35 @@ print(file.rootStorage)
 A `CompoundFile` never changes after it is opened, so it and its storages and streams can be used from several threads at once.
 
 `CompoundFile(contentsOf:)` memory-maps the file where the system considers that safe, so that opening a large file is fast. The file must not be changed while it is open: if another process truncates it, reading the missing part crashes the process. If that could happen, pass `memoryMapped: false` to read the whole file into memory instead, or open it with `CompoundFile(data:)`.
+
+## Writing files
+
+`CompoundFileWriter` holds a tree of storages and streams, and writes it as a compound file.
+
+```swift
+var writer = CompoundFileWriter()
+writer.root.addStream("__properties_version1.0", data: properties)
+writer.root.addStorage("__recip_version1.0_#00000000") { recipient in
+    recipient.addStream("__substg1.0_3001001F", data: name)
+}
+let data = try writer.data()
+try writer.write(to: url)
+```
+
+To change a file, copy it into a writer, change the tree, and write it again:
+
+```swift
+var writer = try CompoundFileWriter(copying: CompoundFile(contentsOf: url))
+writer.root["Old stream"] = nil
+writer.root.addStream("New stream", data: data)
+try writer.write(to: url)
+```
+
+Names are compared ignoring case, as the specification compares them, so `root["Data"]` and `root["DATA"]` are the same entry. A name has 1 to 31 UTF-16 code units and can't contain "/", "\\", ":" or "!". `data()` throws a `CompoundFileWriterError` if a name breaks these rules.
+
+The writer writes version 3 files, with 512-byte sectors, unless you pass `version: .version4`. A stream in a version 3 file can hold at most 2 GB.
+
+The file is built in memory and written in one pass. Each stream is stored in consecutive sectors, and streams under 4096 bytes go in the mini stream, as the specification requires. Writing a 41 MB file with 2,040 streams takes about 40 ms on an Apple Silicon Mac. The same tree always gives the same bytes: times that you don't set are written as zero, and the directory is ordered by name.
 
 ## Damaged files
 
