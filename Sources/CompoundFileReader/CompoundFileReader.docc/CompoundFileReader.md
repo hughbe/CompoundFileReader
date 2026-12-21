@@ -54,3 +54,9 @@ Opening is lenient, and records each defect it works around in ``CompoundFile/wa
 - ``ColorFlag``
 - ``CompoundFileSector``
 - ``CompoundFileStreamID``
+
+### What earlier versions left behind
+
+- ``CompoundFileUnusedBytes``
+- ``CompoundFileFormerEntry``
+- ``CompoundFileRecoveredData``
