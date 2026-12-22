@@ -10,7 +10,7 @@ let package = Package(
         .library(name: "CompoundFileReader", targets: ["CompoundFileReader"]),
     ],
     dependencies: [
-        .package(url: "https://github.com/hughbe/DataStream", from: "2.1.5"),
+        .package(url: "https://github.com/hughbe/DataStream", from: "2.1.6"),
         .package(url: "https://github.com/hughbe/WindowsDataTypes", from: "1.2.3"),
     ],
     targets: [

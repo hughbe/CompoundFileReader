@@ -102,6 +102,29 @@ Every structure in the file can be read as stored:
 
 As well as defects, `validate()` reports what an earlier version of the file may have left behind: chains that continue after their stream ends (`chainLongerThanStream`), unallocated directory entries that still hold a name or data (`unallocatedEntryNotEmpty`), entries that are not in the directory tree (`unreachableEntry`), and header counts that don't match the file (`headerCountMismatch`).
 
+## What a file holds from earlier versions
+
+When a writer deletes or shortens a stream, it usually marks the stream's sectors free without clearing them, and marks its directory entry unallocated without clearing its name. These methods find what is left:
+
+- `unusedBytes(includingZeros:)` lists the bytes that no stream or structure uses: the end of each stream's last sector or mini sector, free and orphaned sectors and mini sectors, and, in a version 4 file, the rest of the header's sector. Ranges of only zeros are left out by default.
+- `formerEntries()` lists directory entries that are marked unallocated but still hold a name, start sector or size, and valid entries that the directory tree doesn't reach.
+- `recoverData(of:)` reads a former entry's data. It follows the entry's chain if the FAT or Mini FAT still holds it, and otherwise reads the sectors after its start sector in order. It says which sectors a current stream now uses, since their bytes were probably written over.
+
+```swift
+for unused in file.unusedBytes() {
+    for run in unused.text() {
+        print(unused.kind, unused.fileRange, run.string)
+    }
+}
+for former in file.formerEntries() {
+    if let recovered = file.recoverData(of: former) {
+        print(former.entry.name, recovered.method, recovered.data.count)
+    }
+}
+```
+
+`text()` uses DataStream's `TextRun`, which finds UTF-16 and single-byte text.
+
 ## Migrating from 1.x
 
 - `CompoundFile.rootStorage` is now read-only. To pass it `inout`, copy it first: `var storage = file.rootStorage`.
