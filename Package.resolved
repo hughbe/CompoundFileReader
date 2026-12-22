@@ -6,8 +6,8 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/hughbe/DataStream",
       "state" : {
-        "revision" : "df1f321d1ebdae0af466111787f4d5d664120322",
-        "version" : "2.1.5"
+        "revision" : "a5f2222d1183f7e097c542b759935ed1aa737fc2",
+        "version" : "2.1.6"
       }
     },
     {
