@@ -593,12 +593,12 @@ public final class CompoundFile: CustomStringConvertible {
         }
     }
 
-    private func miniSectorOffset(_ miniSector: UInt32) -> Int {
+    internal func miniSectorOffset(_ miniSector: UInt32) -> Int {
         let position = Int(miniSector) * miniSectorSize
         return (Int(miniStreamSectorLocations[position / sectorSize]) + 1) * sectorSize + position % sectorSize
     }
 
-    private func copy(fileOffset: Int, count: Int) -> Data {
+    internal func copy(fileOffset: Int, count: Int) -> Data {
         var result = Data(count: count)
         let available = max(0, min(count, fileData.count - fileOffset))
         if available > 0 {
