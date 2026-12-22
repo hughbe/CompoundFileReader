@@ -317,7 +317,7 @@ private struct Layout {
 
                 switch child.entry {
                 case let .stream(data):
-                    if version == .version3 && data.count > 0x8000_0000 {
+                    if version == .version3 && UInt64(data.count) > 0x8000_0000 {
                         throw CompoundFileWriterError.streamTooLarge(path: path, size: data.count)
                     }
                     var node = Node(name: name, objectType: .streamObject)
