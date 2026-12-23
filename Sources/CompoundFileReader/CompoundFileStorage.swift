@@ -97,13 +97,13 @@ public struct CompoundFileStorage: CustomStringConvertible {
     /// The storage's children, in the order of the directory tree: in a valid file, by name length, then by
     /// uppercase name. Includes every child, even if two have the same name.
     public var orderedChildren: [CompoundFileStorage] {
-        return file.childIndex(of: entryID).ids.map { CompoundFileStorage(file: file, entryID: $0) }
+        return file.childIDs(of: entryID).map { CompoundFileStorage(file: file, entryID: $0) }
     }
 
     /// The storage's children, by name. If two children have the same name, this has the one that comes
     /// first in `orderedChildren`. To find one child, `subscript(_:)` is faster.
     public var children: [String: CompoundFileStorage] {
-        return file.childIndex(of: entryID).byName.mapValues { CompoundFileStorage(file: file, entryID: $0) }
+        return file.childrenByName(of: entryID).mapValues { CompoundFileStorage(file: file, entryID: $0) }
     }
 
     // MARK: - Data

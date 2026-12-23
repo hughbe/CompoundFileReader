@@ -158,6 +158,34 @@ final class WriterTests: XCTestCase {
         }
     }
 
+    /// A child is found by its name whatever characters the name has, and by the name in another case.
+    func testLookupOfEveryKindOfName() throws {
+        let longest = String(repeating: "x", count: 31)
+        let names = ["a", "Stream", "__substg1.0_0037001F", "Caf\u{E9}", "\u{416}\u{443}\u{440}", "\u{4E2D}\u{6587}", "\u{1F600}",
+                     "\u{5}SummaryInformation", "\u{C3}\u{A9}", longest]
+        var storage = CompoundFileWriter.Storage()
+        for (index, name) in names.enumerated() {
+            storage.addStream(name, data: Data([UInt8(index)]))
+        }
+        let root = try CompoundFile(data: CompoundFileWriter(root: storage).data()).rootStorage
+
+        XCTAssertEqual(Set(names), Set(root.orderedChildren.map(\.name)))
+        XCTAssertEqual(Set(names), Set(root.children.keys))
+        for (index, name) in names.enumerated() {
+            XCTAssertEqual(name, root[name]?.name)
+            XCTAssertEqual(Data([UInt8(index)]), try root[name]?.readData(), name)
+            XCTAssertEqual(name, root[name.uppercased()]?.name)
+            XCTAssertEqual(name, root[name.lowercased()]?.name)
+        }
+
+        // The same characters, with the accent as a character of its own.
+        XCTAssertEqual("Caf\u{E9}", root["Cafe\u{301}"]?.name)
+        // "\u{E9}" is the bytes C3 A9 in UTF-8, which aren't the characters of the child named "\u{C3}\u{A9}".
+        for missing in ["\u{E9}", "", "b", "Strean", "Caf\u{E8}", "Cafe", longest + "x", longest + "xx", String(repeating: "\u{E9}", count: 40)] {
+            XCTAssertNil(root[missing], missing)
+        }
+    }
+
     func testNames() throws {
         let longest = String(repeating: "x", count: 31)
         var writer = CompoundFileWriter()
