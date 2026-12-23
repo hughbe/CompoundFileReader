@@ -179,9 +179,10 @@ extension CompoundFile {
                         result.append(.invalidEntry(entryID: id, error: error))
                         continue
                     }
-                    let name = CompoundFile.comparableName(directory.name(id))
+                    let entryName = directory.name(id)
+                    let name = CompoundFile.comparableName(entryName)
                     if !names.insert(name).inserted {
-                        result.append(.duplicateName(storageID: storageID, name: directory.name(id)))
+                        result.append(.duplicateName(storageID: storageID, name: entryName))
                     } else if let previousName = previousName, !CompoundFile.isOrdered(previousName, name) {
                         result.append(.childrenNotSorted(storageID: storageID, entryID: id))
                     }
@@ -209,7 +210,12 @@ extension CompoundFile {
     /// (one-to-one) mapping.
     internal static func comparableName(_ name: String) -> [UInt16] {
         var result = [UInt16]()
+        result.reserveCapacity(32)
         for scalar in name.unicodeScalars {
+            if scalar.isASCII {
+                result.append(DirectoryView.uppercase(UInt16(scalar.value)))
+                continue
+            }
             let mapping = scalar.properties.uppercaseMapping.unicodeScalars
             let upper = mapping.count == 1 ? mapping.first! : scalar
             result.append(contentsOf: String(upper).utf16)

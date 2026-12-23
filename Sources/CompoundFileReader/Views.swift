@@ -246,6 +246,20 @@ internal struct DirectoryView {
         let base = offset(id)
         let count = nameUnitCount(id)
 #if compiler(>=5.6)
+        // Most names are ASCII, which is much faster to make a string from as UTF-8.
+        let ascii: String? = withUnsafeTemporaryAllocation(of: UInt8.self, capacity: 32) { characters in
+            for i in 0..<count {
+                let unit = file.uint16(at: base + i * 2)
+                guard unit < 0x80 else {
+                    return nil
+                }
+                characters[i] = UInt8(truncatingIfNeeded: unit)
+            }
+            return String(decoding: UnsafeBufferPointer(rebasing: characters[0..<count]), as: UTF8.self)
+        }
+        if let ascii = ascii {
+            return ascii
+        }
         return withUnsafeTemporaryAllocation(of: UInt16.self, capacity: 32) { units in
             for i in 0..<count {
                 units[i] = file.uint16(at: base + i * 2)
@@ -259,16 +273,17 @@ internal struct DirectoryView {
 
     /// Compares `query` with entry `id`'s name in the directory's order ([MS-CFB] 2.6.4): shorter names
     /// first, then code unit by code unit, ignoring case. `exact` says whether the names are identical.
-    func compareName(_ query: String.UTF16View, queryCount: Int, with id: UInt32) -> (order: Int, exact: Bool) {
+    func compareName(_ query: UnsafeBufferPointer<UInt16>, with id: UInt32) -> (order: Int, exact: Bool) {
         let count = nameUnitCount(id)
-        if queryCount != count {
-            return (queryCount < count ? -1 : 1, false)
+        if query.count != count {
+            return (query.count < count ? -1 : 1, false)
         }
         let base = offset(id)
         var order = 0
         var exact = true
         var index = 0
-        for unit in query {
+        while index < count {
+            let unit = query[index]
             let other = file.uint16(at: base + index * 2)
             if unit != other {
                 exact = false

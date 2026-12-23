@@ -73,7 +73,9 @@ public final class CompoundFile: CustomStringConvertible {
 
     /// Each storage's children, worked out the first time they are needed.
     private let childIndexLock = NSLock()
-    private var childIndexes = [UInt32: ChildIndex]()
+    private var childIDs = [UInt32: [UInt32]]()
+    /// Each storage's children by name, worked out the first time they are needed.
+    private var childrenByName = [UInt32: [String: UInt32]]()
     /// Each storage's children by uppercased name, worked out the first time a name isn't found exactly.
     private var uppercasedChildIndexes = [UInt32: [String: UInt32]]()
 
@@ -430,69 +432,123 @@ public final class CompoundFile: CustomStringConvertible {
 
     // MARK: - Children
 
-    internal struct ChildIndex {
-        /// The children, in directory order.
-        let ids: [UInt32]
-        /// The first child with each name.
-        let byName: [String: UInt32]
-    }
-
-    internal func childIndex(of storageID: UInt32) -> ChildIndex {
+    /// The children of `storageID`, in directory order.
+    internal func childIDs(of storageID: UInt32) -> [UInt32] {
         childIndexLock.lock()
-        let cached = childIndexes[storageID]
+        let cached = childIDs[storageID]
         childIndexLock.unlock()
         if let cached = cached {
             return cached
         }
 
-        let index: ChildIndex = withDirectory { directory in
-            let ids = CompoundFile.childIDs(of: storageID, in: directory)
-            var byName = [String: UInt32](minimumCapacity: ids.count)
-            for id in ids where byName[directory.name(id)] == nil {
-                byName[directory.name(id)] = id
+        let ids = withDirectory { CompoundFile.childIDs(of: storageID, in: $0) }
+
+        childIndexLock.lock()
+        childIDs[storageID] = ids
+        childIndexLock.unlock()
+        return ids
+    }
+
+    /// The first child of `storageID` with each name.
+    internal func childrenByName(of storageID: UInt32) -> [String: UInt32] {
+        childIndexLock.lock()
+        let cached = childrenByName[storageID]
+        childIndexLock.unlock()
+        if let cached = cached {
+            return cached
+        }
+
+        let ids = childIDs(of: storageID)
+        let byName: [String: UInt32] = withDirectory { directory in
+            var result = [String: UInt32](minimumCapacity: ids.count)
+            for id in ids {
+                let name = directory.name(id)
+                if result[name] == nil {
+                    result[name] = id
+                }
             }
-            return ChildIndex(ids: ids, byName: byName)
+            return result
         }
 
         childIndexLock.lock()
-        childIndexes[storageID] = index
+        childrenByName[storageID] = byName
         childIndexLock.unlock()
-        return index
+        return byName
+    }
+
+    /// Calls `body` with `name`'s UTF-16 code units, or with nil if it has more than an entry's name can hold.
+    private static func withNameUnits<T>(_ name: String, _ body: (UnsafeBufferPointer<UInt16>?) -> T) -> T {
+        let capacity = 32
+#if compiler(>=5.6)
+        return withUnsafeTemporaryAllocation(of: UInt16.self, capacity: capacity) { units in
+            var count = 0
+            // Most names are ASCII, whose UTF-8 is quicker to go through than its UTF-16.
+            let isASCII = name.utf8.withContiguousStorageIfAvailable { characters -> Bool in
+                guard characters.count <= capacity else {
+                    return false
+                }
+                for character in characters {
+                    guard character < 0x80 else {
+                        return false
+                    }
+                    units[count] = UInt16(character)
+                    count += 1
+                }
+                return true
+            }
+            if isASCII != true {
+                count = 0
+                for unit in name.utf16 {
+                    guard count < capacity else {
+                        return body(nil)
+                    }
+                    units[count] = unit
+                    count += 1
+                }
+            }
+            return body(UnsafeBufferPointer(rebasing: units[0..<count]))
+        }
+#else
+        let units = Array(name.utf16)
+        return units.count > capacity ? body(nil) : units.withUnsafeBufferPointer { body($0) }
+#endif
     }
 
     /// The child of `storageID` named `name`: exactly, or failing that, ignoring case.
     internal func child(of storageID: UInt32, named name: String) -> UInt32? {
         // Search the red-black tree first: for a well-formed file this finds the child without building
         // anything. The tree may not be sorted correctly, so a miss falls back to all the children.
-        let found: UInt32? = withDirectory { directory in
-            guard directory.contains(storageID) else {
+        let found: UInt32? = CompoundFile.withNameUnits(name) { query in
+            guard let query = query else {
                 return nil
             }
-            let query = name.utf16
-            let queryCount = query.count
-            var id = directory.child(storageID)
-            var steps = 0
-            while id != CompoundFileStreamID.NOSTREAM && directory.contains(id) && steps < directory.count {
-                let (order, exact) = directory.compareName(query, queryCount: queryCount, with: id)
-                if order == 0 {
-                    return exact && directory.isValidChild(id) ? id : nil
+            return withDirectory { directory in
+                guard directory.contains(storageID) else {
+                    return nil
                 }
-                id = order < 0 ? directory.leftSibling(id) : directory.rightSibling(id)
-                steps += 1
+                var id = directory.child(storageID)
+                var steps = 0
+                while id != CompoundFileStreamID.NOSTREAM && directory.contains(id) && steps < directory.count {
+                    let (order, exact) = directory.compareName(query, with: id)
+                    if order == 0 {
+                        return exact && directory.isValidChild(id) ? id : nil
+                    }
+                    id = order < 0 ? directory.leftSibling(id) : directory.rightSibling(id)
+                    steps += 1
+                }
+                return nil
             }
-            return nil
         }
         if let found = found {
             return found
         }
-        let index = childIndex(of: storageID)
-        if let id = index.byName[name] {
+        if let id = childrenByName(of: storageID)[name] {
             return id
         }
-        return uppercasedChildIndex(of: storageID, index: index)[name.uppercased()]
+        return uppercasedChildIndex(of: storageID)[name.uppercased()]
     }
 
-    private func uppercasedChildIndex(of storageID: UInt32, index: ChildIndex) -> [String: UInt32] {
+    private func uppercasedChildIndex(of storageID: UInt32) -> [String: UInt32] {
         childIndexLock.lock()
         let cached = uppercasedChildIndexes[storageID]
         childIndexLock.unlock()
@@ -500,9 +556,10 @@ public final class CompoundFile: CustomStringConvertible {
             return cached
         }
 
+        let ids = childIDs(of: storageID)
         let uppercased: [String: UInt32] = withDirectory { directory in
-            var result = [String: UInt32](minimumCapacity: index.ids.count)
-            for id in index.ids {
+            var result = [String: UInt32](minimumCapacity: ids.count)
+            for id in ids {
                 let name = directory.name(id).uppercased()
                 if result[name] == nil {
                     result[name] = id
