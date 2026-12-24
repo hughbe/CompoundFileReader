@@ -11,7 +11,7 @@ Swift package to read and write compound files (Structured Storage files), docum
 
 Add the following line to your project's SwiftPM dependencies:
 ```swift
-.package(url: "https://github.com/hughbe/CompoundFileReader", from: "2.1.3"),
+.package(url: "https://github.com/hughbe/CompoundFileReader", from: "2.1.7"),
 ```
 
 ## Reading streams
