@@ -62,7 +62,7 @@ extension CompoundFile {
 
             // The mini stream's chain should end after the mini stream.
             let miniStreamSize = directory.streamSize(0)
-            let neededMiniStreamSectors = Int((miniStreamSize + UInt64(sectorSize) - 1) / UInt64(sectorSize))
+            let neededMiniStreamSectors = unitCount(size: miniStreamSize, unit: sectorSize)
             if neededMiniStreamSectors > 0 && miniStreamSectorLocations.count >= neededMiniStreamSectors {
                 let last = miniStreamSectorLocations[neededMiniStreamSectors - 1]
                 let next = fat.entry(last)
@@ -111,9 +111,9 @@ extension CompoundFile {
                 let mini = directory.usesMiniStream(id, cutoff: miniStreamCutoffSize)
                 do {
                     try checkRead(entryID: id, offset: 0, count: 0)
-                    let unit = UInt64(mini ? miniSectorSize : sectorSize)
+                    let unit = mini ? miniSectorSize : sectorSize
                     var last = CompoundFileSector.ENDOFCHAIN
-                    try chains.walk(start: directory.startSector(id), mini: mini, units: Int((size + unit - 1) / unit),
+                    try chains.walk(start: directory.startSector(id), mini: mini, units: unitCount(size: size, unit: unit),
                                     streamSize: size) { _, sector in
                         claim(sector, mini: mini)
                         last = sector
