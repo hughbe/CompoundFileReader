@@ -70,6 +70,8 @@ writer.root.addStream("New stream", data: data)
 try writer.write(to: url)
 ```
 
+Copying a damaged file throws an error if one of its streams can't be read, if a storage is in the directory tree more than once, or if storages are nested more than 512 levels deep.
+
 Names are compared ignoring case, as the specification compares them, so `root["Data"]` and `root["DATA"]` are the same entry. A name has 1 to 31 UTF-16 code units and can't contain "/", "\\", ":" or "!". `data()` throws a `CompoundFileWriterError` if a name breaks these rules.
 
 The writer writes version 3 files, with 512-byte sectors, unless you pass `version: .version4`. A stream in a version 3 file can hold at most 2 GB.
