@@ -44,6 +44,13 @@ public enum CompoundFileError: Error, Hashable, Sendable {
     /// A stream claims to be larger than the file (or mini stream) that holds it.
     case streamTooLarge(streamSize: UInt64)
 
+    /// The storage with this ID is in the directory tree more than once, for example inside itself, so it can't be copied.
+    case repeatedStorage(entryID: UInt32)
+
+    /// The storage with this ID is more than 512 levels below the one being copied. Releasing a copy of storages nested much
+    /// deeper than that can use up a thread's stack.
+    case storagesTooDeep(entryID: UInt32)
+
     /// A requested byte range is not inside the stream.
     case invalidRange(offset: Int, count: Int, streamSize: UInt64)
 }

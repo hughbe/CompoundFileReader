@@ -256,6 +256,53 @@ final class RobustnessTests: XCTestCase {
         }
     }
 
+    /// A version 4 file stores 64-bit sizes, so a damaged one can give an entry any size up to the largest. The checks and
+    /// the forensic functions work with such sizes without overflowing.
+    func testSizesNearTheLimit() throws {
+        let valid = try getData(name: "edge_v4", fileExtension: "cfb")
+        let original = try CompoundFile(data: valid)
+        let sizes: [UInt64] = [.max, .max - 4094, .max - 4095, UInt64(Int64.max) + 1, UInt64(Int64.max), UInt64(Int64.max) - 4094, 1 << 62]
+        for entryID in 0..<UInt32(original.directoryEntryCount) {
+            let sector = Int(original.directorySectorLocations[Int(entryID) / 32])
+            let offset = valid.startIndex + (sector + 1) * 4096 + Int(entryID) % 32 * 128
+            for size in sizes {
+                for unallocated in [false, true] where !(unallocated && entryID == 0) {
+                    let context = "entry \(entryID), size \(size), unallocated \(unallocated)"
+                    var data = valid
+                    withUnsafeBytes(of: size.littleEndian) { data.replaceSubrange((offset + 120)..<(offset + 128), with: $0) }
+                    if unallocated {
+                        data[offset + 66] = 0
+                    }
+                    let file = try CompoundFile(data: data)
+                    let warnings = file.validate()
+                    XCTAssertGreaterThan(file.unusedBytes(includingZeros: true).count, 0, context)
+
+                    // Only as much is recovered as the file holds.
+                    for former in file.formerEntries() {
+                        if let recovered = file.recoverData(of: former) {
+                            XCTAssertLessThanOrEqual(recovered.data.count, data.count, context)
+                        }
+                    }
+
+                    if entryID == 0 {
+                        // The mini stream's chain gives its length, so the streams in it can still be read.
+                        try assertStreams(file, readable: Array(RobustnessTests.edgeStreams.keys), context: context)
+                        XCTAssertThrowsError(try file.rootStorage.readData(), context)
+                        XCTAssertThrowsError(try file.rootStorage.openStream(), context)
+                    } else if !unallocated, original.directoryEntries[Int(entryID)].objectType == .streamObject {
+                        XCTAssertEqual([.streamUnreadable(entryID: entryID, error: .streamTooLarge(streamSize: size))], warnings, context)
+                        let stream = try file.getStorage(entryID: entryID)
+                        XCTAssertThrowsError(try stream.readData(), context) {
+                            XCTAssertEqual(.streamTooLarge(streamSize: size), $0 as? CompoundFileError, context)
+                        }
+                        XCTAssertThrowsError(try stream.openStream(), context)
+                        XCTAssertThrowsError(try stream.readData(offset: Int.max, count: 1), context)
+                    }
+                }
+            }
+        }
+    }
+
     func testDIFAT() throws {
         do {
             let (data, streamSize) = makeLargeFile(cyclicDIFAT: false)

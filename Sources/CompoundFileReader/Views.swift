@@ -13,6 +13,13 @@ internal func clampedInt(_ value: UInt32) -> Int {
     return Int(exactly: value) ?? Int.max
 }
 
+/// How many units of `unit` bytes hold `size` bytes. A damaged version 4 file can give any 64-bit size, so this
+/// doesn't add to `size`, which could overflow.
+internal func unitCount(size: UInt64, unit: Int) -> Int {
+    let (quotient, remainder) = size.quotientAndRemainder(dividingBy: UInt64(unit))
+    return Int(clamping: quotient + (remainder == 0 ? 0 : 1))
+}
+
 // Read-only views of a compound file's structures, straight over the file's bytes. None of them copies
 // or allocates: they are created for the length of one operation inside `Data.withUnsafeBytes`.
 

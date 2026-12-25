@@ -241,7 +241,7 @@ extension CompoundFile {
         let start = former.entry.startSectorLocation
         let mini = size < UInt64(miniStreamCutoffSize)
         let unit = mini ? miniSectorSize : sectorSize
-        let units = Int((size + UInt64(unit) - 1) / UInt64(unit))
+        let units = unitCount(size: size, unit: unit)
         let limit = mini ? miniSectorCapacity : sectorCount
         guard start <= CompoundFileSector.MAXREGSECT, clampedInt(start) < limit else {
             return nil
@@ -261,7 +261,7 @@ extension CompoundFile {
         }
         if !followed {
             method = .consecutiveSectors
-            let end = min(Int(start) + units, limit)
+            let end = Int(start) + min(units, limit - Int(start))
             sectors = (Int(start) ..< end).map { UInt32($0) }
         }
 
@@ -272,7 +272,7 @@ extension CompoundFile {
         // A sector past the end of the file isn't read: the data stops where the file does.
         for sector in sectors {
             let offset = mini ? miniSectorOffset(sector) : (Int(sector) + 1) * sectorSize
-            let wanted = min(unit, Int(size) - data.count)
+            let wanted = Int(min(UInt64(unit), size - UInt64(data.count)))
             let inFile = max(0, min(wanted, fileData.count - offset))
             data.append(copy(fileOffset: offset, count: inFile))
             if inFile < wanted {
@@ -330,7 +330,7 @@ extension CompoundFile {
                 let unit = UInt64(mini ? miniSectorSize : sectorSize)
                 var last: UInt32?
                 // A broken chain still claims the sectors before the break.
-                try? chains.walk(start: directory.startSector(id), mini: mini, units: Int((size + unit - 1) / unit), streamSize: size) { _, sector in
+                try? chains.walk(start: directory.startSector(id), mini: mini, units: unitCount(size: size, unit: Int(unit)), streamSize: size) { _, sector in
                     if mini {
                         CompoundFile.claim(sector, in: &usage.miniSectors, shared: &sharedMiniSectors)
                     } else {

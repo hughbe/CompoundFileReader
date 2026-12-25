@@ -249,6 +249,55 @@ final class WriterTests: XCTestCase {
         XCTAssertGreaterThan(copied, 20)
     }
 
+    /// In a damaged directory a storage can be inside itself, or in two storages. Copying it would never end, or would
+    /// take twice as long with each level.
+    func testCopyingAStorageThatIsRepeated() throws {
+        var writer = CompoundFileWriter()
+        writer.root.addStorage("A") { $0.addStorage("B") { $0.addStorage("C") } }
+        writer.root.addStorage("D") { $0.addStream("E", data: self.bytes(10)) }
+        let original = try writer.data()
+        let file = try CompoundFile(data: original)
+        func id(_ path: String) throws -> UInt32 {
+            return try XCTUnwrap(file.storage(atPath: path)).entryID
+        }
+        // The storage whose child changes, the storage it now names, and the storage that's then repeated.
+        for (path, child) in [("A/B/C", "A/B"), ("A/B/C", "A/B/C"), ("D", "A/B")] {
+            var data = original
+            let entryID = Int(try id(path)), childID = try id(child)
+            let sector = Int(file.directorySectorLocations[entryID / 4])
+            let offset = (sector + 1) * 512 + entryID % 4 * 128 + 76
+            data.replaceSubrange(offset ..< offset + 4, with: withUnsafeBytes(of: childID.littleEndian) { Data($0) })
+            let damaged = try CompoundFile(data: data)
+            if path == child {
+                // An entry that names itself as its child has no children.
+                XCTAssertNoThrow(try CompoundFileWriter(copying: damaged))
+                continue
+            }
+            XCTAssertThrowsError(try CompoundFileWriter(copying: damaged), "\(path) holds \(child)") {
+                XCTAssertEqual(.repeatedStorage(entryID: childID), $0 as? CompoundFileError)
+            }
+        }
+        XCTAssertNoThrow(try CompoundFileWriter(copying: file))
+    }
+
+    /// Storages can be copied to 512 levels. Entry IDs follow the levels here, because each storage holds one other.
+    func testCopyingDeeplyNestedStorages() throws {
+        func nested(_ levels: Int) throws -> Data {
+            var storage = CompoundFileWriter.Storage()
+            for _ in 0..<levels {
+                var outer = CompoundFileWriter.Storage()
+                outer.addStorage("A", storage)
+                storage = outer
+            }
+            return try CompoundFileWriter(root: storage).data()
+        }
+        let data = try nested(512)
+        XCTAssertEqual(data, try CompoundFileWriter(copying: CompoundFile(data: data)).data())
+        XCTAssertThrowsError(try CompoundFileWriter(copying: CompoundFile(data: nested(513)))) {
+            XCTAssertEqual(.storagesTooDeep(entryID: 513), $0 as? CompoundFileError)
+        }
+    }
+
     func testWriteToURL() throws {
         var writer = CompoundFileWriter()
         writer.root.addStream("Contents", data: bytes(5_000))
