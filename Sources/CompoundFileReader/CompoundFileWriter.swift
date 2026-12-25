@@ -48,8 +48,8 @@ public struct CompoundFileWriter: Sendable {
 
     /// Creates a writer holding a copy of every storage and stream in `file`, in the same version.
     ///
-    /// Throws an error if one of the file's streams can't be read, or if a storage is in the directory tree more than
-    /// once, as in a damaged file whose storage contains itself.
+    /// Throws an error if one of the file's streams can't be read, if a storage is in the directory tree more than once,
+    /// as in a damaged file whose storage contains itself, or if storages are nested more than 512 levels deep.
     public init(copying file: CompoundFile) throws {
         self.version = file.majorVersion == 4 ? .version4 : .version3
         self.root = try Storage(copying: file.rootStorage)
@@ -128,12 +128,11 @@ extension CompoundFileWriter {
 
         /// Creates a copy of `storage` from a compound file, with all its storages and streams.
         ///
-        /// Throws an error if one of its streams can't be read, or if a storage is in the directory tree under it more
-        /// than once, as in a damaged file whose storage contains itself.
+        /// Throws an error if one of its streams can't be read, if a storage is in the directory tree under it more than
+        /// once, as in a damaged file whose storage contains itself, or if storages are nested more than 512 levels deep.
         public init(copying storage: CompoundFileStorage) throws {
-            // Every storage comes after the one that holds it, so going backwards copies what it holds first. A file can
-            // nest storages too deeply for recursion.
-            var storages = [(storage: storage, children: storage.orderedChildren)]
+            // Every storage comes after the one that holds it, so going backwards copies what it holds first.
+            var storages = [(storage: storage, children: storage.orderedChildren, level: 0)]
             var indices = [storage.entryID: 0]
             var next = 0
             while next < storages.count {
@@ -141,14 +140,18 @@ extension CompoundFileWriter {
                     guard indices.updateValue(storages.count, forKey: child.entryID) == nil else {
                         throw CompoundFileError.repeatedStorage(entryID: child.entryID)
                     }
-                    storages.append((child, child.orderedChildren))
+                    let level = storages[next].level + 1
+                    guard level <= 512 else {
+                        throw CompoundFileError.storagesTooDeep(entryID: child.entryID)
+                    }
+                    storages.append((child, child.orderedChildren, level))
                 }
                 next += 1
             }
 
             var copies = [Storage?](repeating: nil, count: storages.count)
             for index in storages.indices.reversed() {
-                let (original, children) = storages[index]
+                let (original, children, _) = storages[index]
                 var copy = Storage(clsid: original.clsid, stateBits: original.stateBits, creationTime: original.creationTime, modifiedTime: original.modifiedTime)
                 for child in children {
                     if child.isStream {

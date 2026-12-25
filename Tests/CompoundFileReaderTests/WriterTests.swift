@@ -280,17 +280,22 @@ final class WriterTests: XCTestCase {
         XCTAssertNoThrow(try CompoundFileWriter(copying: file))
     }
 
-    /// Storages nested too deeply to copy by recursion.
+    /// Storages can be copied to 512 levels. Entry IDs follow the levels here, because each storage holds one other.
     func testCopyingDeeplyNestedStorages() throws {
-        var storage = CompoundFileWriter.Storage()
-        for _ in 0..<2_000 {
-            var outer = CompoundFileWriter.Storage()
-            outer.addStorage("A", storage)
-            storage = outer
+        func nested(_ levels: Int) throws -> Data {
+            var storage = CompoundFileWriter.Storage()
+            for _ in 0..<levels {
+                var outer = CompoundFileWriter.Storage()
+                outer.addStorage("A", storage)
+                storage = outer
+            }
+            return try CompoundFileWriter(root: storage).data()
         }
-        let data = try CompoundFileWriter(root: storage).data()
-        let copy = try CompoundFileWriter(copying: CompoundFile(data: data))
-        XCTAssertEqual(data, try copy.data())
+        let data = try nested(512)
+        XCTAssertEqual(data, try CompoundFileWriter(copying: CompoundFile(data: data)).data())
+        XCTAssertThrowsError(try CompoundFileWriter(copying: CompoundFile(data: nested(513)))) {
+            XCTAssertEqual(.storagesTooDeep(entryID: 513), $0 as? CompoundFileError)
+        }
     }
 
     func testWriteToURL() throws {
